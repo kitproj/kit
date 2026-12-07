@@ -1,6 +1,6 @@
 module github.com/kitproj/kit
 
-go 1.25.0
+go 1.27.4
 
 require (
 	github.com/distribution/reference v0.6.0
@@ -51,6 +51,7 @@ require (
 	github.com/imdario/mergo v0.3.13 // indirect
 	github.com/josharian/intern v1.0.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
+	github.com/kitproj/go2lean v0.2.0 // indirect
 	github.com/klauspost/compress v1.18.7 // indirect
 	github.com/mailru/easyjson v0.7.7 // indirect
 	github.com/matttproud/golang_protobuf_extensions v1.0.4 // indirect
@@ -99,3 +100,5 @@ require (
 	sigs.k8s.io/json v0.0.0-20221116044647-bc3834ca7abd // indirect
 	sigs.k8s.io/structured-merge-diff/v4 v4.2.3 // indirect
 )
+
+tool github.com/kitproj/go2lean/cmd/go2lean

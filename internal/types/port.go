@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/kitproj/kit/internal/verified/port"
 )
 
 // A port to expose.
@@ -63,9 +65,8 @@ func (p Port) String() string {
 	return fmt.Sprintf("%d:%d", p.ContainerPort, p.GetHostPort())
 }
 
+// GetHostPort returns the host port, which defaults to the container port.
+// The rule lives in a package that is formally verified with go2lean.
 func (p Port) GetHostPort() uint16 {
-	if p.HostPort == 0 {
-		return p.ContainerPort
-	}
-	return p.HostPort
+	return port.HostPort(p.ContainerPort, p.HostPort)
 }
