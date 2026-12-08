@@ -3,6 +3,7 @@ package internal
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"os"
@@ -572,6 +573,25 @@ sleep 30
 		// The ready message should appear twice: once initially, once after restart
 		count := strings.Count(buffer.String(), "🔵 all requested tasks are running:")
 		assert.Equal(t, 2, count)
+	})
+
+	// Without the UI (port 0), nothing reads the status channel. More status
+	// changes than its capacity must not block the tasks (see tla/README.md,
+	// "With -p 0, every task blocks").
+	t.Run("Many status changes without UI do not block", func(t *testing.T) {
+		_, _, logger, _ := setup(t)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		tasks := map[string]types.Task{}
+		var names []string
+		for i := 0; i < 60; i++ {
+			name := fmt.Sprintf("job%d", i)
+			tasks[name] = types.Task{Command: []string{"true"}}
+			names = append(names, name)
+		}
+		err := RunSubgraph(ctx, cancel, 0, false, logger, &types.Workflow{Tasks: tasks}, names, nil)
+		assert.NoError(t, err)
+		assert.NotErrorIs(t, ctx.Err(), context.DeadlineExceeded, "the tasks blocked")
 	})
 }
 

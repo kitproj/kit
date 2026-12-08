@@ -47,15 +47,12 @@ func (h *host) Run(ctx context.Context, stdout, stderr io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("failed to start process: %w", err)
 	}
-	// capture pgid straight away because it's not available after the process exits,
-	// the process may exit and leave children behind.
+	// Setpgid makes the process the leader of a new process group, so the
+	// group id is the pid. Do not ask the kernel: Getpgid fails with ESRCH if
+	// the process has already exited, and the process may leave children behind.
 	pid := cmd.Process.Pid
 	h.pid = pid
-	pgid, err := syscall.Getpgid(pid)
-	if err != nil {
-		_ = cmd.Process.Kill()
-		return fmt.Errorf("failed get pgid: %w", err)
-	}
+	pgid := pid
 	go func() {
 		<-ctx.Done()
 		if err := h.stop(pgid); err != nil {
