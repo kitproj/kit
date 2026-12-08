@@ -681,6 +681,80 @@ sleep 30
 			})
 		}
 	})
+
+	// onExit runs after every run, whatever the result, and after onSuccess
+	// or onFailure. It gets KIT_TASK, KIT_PHASE and KIT_EXIT_CODE.
+	t.Run("onExit hook", func(t *testing.T) {
+		record := func(file, name string) types.Task {
+			return types.Task{Sh: `echo "` + name + ` $KIT_TASK $KIT_PHASE $KIT_EXIT_CODE" >> ` + file}
+		}
+		for _, tc := range []struct {
+			name, command string
+			wantErr       bool
+			want          string
+		}{
+			{"succeeded", "true", false, "on-success job succeeded 0\non-exit job succeeded 0\ngraph-exit  succeeded \n"},
+			{"failed", "exit 3", true, "on-failure job failed 3\non-exit job failed 3\ngraph-exit  failed \n"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				ctx, cancel, logger, _ := setup(t)
+				defer cancel()
+				file := t.TempDir() + "/hooks"
+				wf := &types.Workflow{
+					Lifecycle: &types.Lifecycle{OnExit: "graph-exit"},
+					Tasks: map[string]types.Task{
+						"job": {
+							Sh:            tc.command,
+							RestartPolicy: "Never",
+							Lifecycle:     &types.Lifecycle{OnSuccess: "on-success", OnFailure: "on-failure", OnExit: "on-exit"},
+						},
+						"on-success": record(file, "on-success"),
+						"on-failure": record(file, "on-failure"),
+						"on-exit":    record(file, "on-exit"),
+						"graph-exit": record(file, "graph-exit"),
+					},
+				}
+				err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+				assert.Equal(t, tc.wantErr, err != nil)
+				data, err := os.ReadFile(file)
+				assert.NoError(t, err)
+				assert.Equal(t, tc.want, string(data))
+			})
+		}
+
+		// Ctrl-C cancels the root context. The run is cancelled, so no
+		// onSuccess or onFailure runs, but onExit does, and so does the
+		// onExit of the workflow.
+		t.Run("cancelled", func(t *testing.T) {
+			ctx, cancel, logger, _ := setup(t)
+			defer cancel()
+			file := t.TempDir() + "/hooks"
+			wf := &types.Workflow{
+				Lifecycle: &types.Lifecycle{OnSuccess: "graph-success", OnFailure: "graph-failure", OnExit: "graph-exit"},
+				Tasks: map[string]types.Task{
+					"service": {
+						Command:   []string{"sleep", "30"},
+						Lifecycle: &types.Lifecycle{OnSuccess: "on-success", OnFailure: "on-failure", OnExit: "on-exit"},
+					},
+					"on-success":    record(file, "on-success"),
+					"on-failure":    record(file, "on-failure"),
+					"on-exit":       record(file, "on-exit"),
+					"graph-success": record(file, "graph-success"),
+					"graph-failure": record(file, "graph-failure"),
+					"graph-exit":    record(file, "graph-exit"),
+				},
+			}
+			go func() {
+				time.Sleep(500 * time.Millisecond)
+				cancel()
+			}()
+			err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"service"}, nil)
+			assert.NoError(t, err)
+			data, err := os.ReadFile(file)
+			assert.NoError(t, err)
+			assert.Equal(t, "on-exit service cancelled \ngraph-exit  cancelled \n", string(data))
+		})
+	})
 }
 
 func sleep(t *testing.T) {

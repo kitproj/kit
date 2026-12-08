@@ -135,15 +135,22 @@ store of the cancel: that change only makes a superseded run stop sooner.
 
 ## Lifecycle hooks (`KitHooks.tla`)
 
-`KitHooks.tla` is a smaller model of the lifecycle hooks (`onSuccess` and
-`onFailure` on a task and on the workflow). It has the same diamond, but
-each job can succeed or fail, with `restartPolicy: Never`. It leaves out
+`KitHooks.tla` is a smaller model of the lifecycle hooks (`onSuccess`,
+`onFailure` and `onExit` on a task and on the workflow). It has the same
+diamond, but each job can succeed or fail, with `restartPolicy: Never`. A
+run that kit cancels (for example, B when A failed, or a Ctrl-C) runs only
+`onExit`. The person can press Ctrl-C up to `MaxSigs` times; each hook has
+a new signal context, so only a later Ctrl-C stops it. It leaves out
 `node.mu`, the stall timers and `statusEvents`, and starts each task at
 most once (the `FixDedupe` behaviour).
 
 | Name | Kind | Meaning |
 |---|---|---|
 | `HookNotKilled` | invariant | Only an interrupt (SIGINT) stops a task hook. The exit of kit does not. |
+| `EveryExitRan` | invariant | Without an interrupt, each run that started, also a cancelled run, had its `onExit` run to the end. |
+| `ExitAfterOutcomeHook` | invariant | The `onExit` of a run starts after its `onSuccess` or `onFailure` hook ended. |
+| `CancelledRunCleanedUp` | invariant | The Ctrl-C that cancels a run does not stop the `onExit` of that run. Only a second Ctrl-C does. |
+| `GraphExitLast` | invariant | The graph `onExit` runs at each exit, also after an interrupt, and after all task goroutines are done. |
 | `HookMatchesOutcome` | invariant | A task hook is the one for the outcome of its run. |
 | `ChildAfterParentHook` | invariant | A child starts only after the hook of the parent that queued it ended. |
 | `GraphHookLast` | invariant | The graph hook runs after all task goroutines (and their hooks) are done. |
@@ -154,7 +161,8 @@ most once (the `FixDedupe` behaviour).
 | Config | Purpose | Result |
 |---|---|---|
 | `HookKilled.cfg` | The hook uses the context of the run (the first version of the hooks). | `HookNotKilled` violated, 845 distinct states |
-| `HooksFixed.cfg` | The hook has its own signal context (`FixHookCtx`), with interrupts. | no error, 20,778 distinct states, < 1 s |
+| `HookNoExitOnCancel.cfg` | A cancelled run returns before the hooks (`ExitOnCancel = FALSE`), as before `onExit`. | `EveryExitRan` violated, 1,168 distinct states |
+| `HooksFixed.cfg` | The hook has its own signal context (`FixHookCtx`), a cancelled run runs `onExit`, and up to two interrupts. | no error, 207,958 distinct states, 1 s |
 
 ### 5. kit kills a task hook (`HookKilled`)
 
@@ -181,12 +189,23 @@ children only after its own hook, so `ChildAfterParentHook` says only that
 the parent that queued the child ended its hook. A hook is for side effects
 such as a notification, so this behaviour is permitted.
 
+### 7. A cancelled run has no clean-up (`HookNoExitOnCancel`)
+
+Before `onExit` (#68), a run that kit cancelled returned before the hooks.
+A fails, so the main loop cancels the root context while B runs. B is
+cancelled and gets no hook, so its resources are not cleaned up. A service
+never succeeds or fails, so it never had a hook. The fix: a cancelled run
+runs `onExit` (`ExitOnCancel`). `node.mu` is still locked, so a restart of
+the task starts after the clean-up. Tests: `TestRunSubgraph/onExit_hook`.
+
 ### The hook choice in Lean
 
 `hook.ForTask` and `hook.ForGraph` (`internal/verified/hook`) choose the
 hook name. Lean proves their contracts (`lean/Verify/Proofs/Hook.lean`),
-and `ForGraph` in the model is the same function. `Lifecycle.GetOnSuccess`
-and `GetOnFailure` have contracts for a nil `Lifecycle`.
+and `ForGraph` in the model is the same function. `Lifecycle.GetOnSuccess`,
+`GetOnFailure` and `GetOnExit` have contracts for a nil `Lifecycle`.
+`hook.GraphPhase` gives the graph hooks `KIT_PHASE`, with the same priority
+as `ForGraph`.
 
 ## The output pipe of a process (`KitProcess.tla`)
 

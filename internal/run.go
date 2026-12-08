@@ -7,8 +7,10 @@ import (
 	"io"
 	"log"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -263,7 +265,10 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 			}
 
 			// all task goroutines (and so all task hooks) are done, see tla/KitHooks.tla
-			runLifecycleHook(hook.ForGraph(len(failures) > 0, graphCompleted, wf.Lifecycle.GetOnSuccess(), wf.Lifecycle.GetOnFailure()), wf, os.Stdout, logger)
+			graphEnv := hookEnv("", hook.GraphPhase(len(failures) > 0, graphCompleted), nil)
+			runLifecycleHook(hook.ForGraph(len(failures) > 0, graphCompleted, wf.Lifecycle.GetOnSuccess(), wf.Lifecycle.GetOnFailure()), graphEnv, wf, os.Stdout, logger)
+			// onExit runs last, whatever the result, also after an interrupt
+			runLifecycleHook(wf.Lifecycle.GetOnExit(), graphEnv, wf, os.Stdout, logger)
 
 			if len(failures) > 0 {
 				setTerminalTitle(workflowTitle(name, subgraph.Nodes))
@@ -555,18 +560,24 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					// if the task was cancelled, we don't want to restart it, this is normal exit
 					if errors.Is(ctx.Err(), context.Canceled) {
 						setNodeStatus(node, "cancelled", "")
+						// clean up after a cancelled run too (Ctrl-C, kit exits, or a restart);
+						// node.mu is still locked, so the next run starts after the clean-up
+						runLifecycleHook(t.GetOnExit(), hookEnv(taskName, "cancelled", nil), wf, out, logger)
 						return
 					}
 
+					env := hookEnv(taskName, "succeeded", err)
 					if err != nil {
 						setNodeStatus(node, "failed", fmt.Sprint(err))
+						env = hookEnv(taskName, "failed", err)
 					} else {
 						setNodeStatus(node, "succeeded", "")
 					}
 					// setNodeStatus sent a poison pill, so the main loop can cancel ctx
 					// now (the last requested task is done, or a task failed). The hook
 					// does not use ctx, so that this does not kill it; see tla/KitHooks.tla.
-					runLifecycleHook(hook.ForTask(err != nil, t.GetOnSuccess(), t.GetOnFailure()), wf, out, logger)
+					runLifecycleHook(hook.ForTask(err != nil, t.GetOnSuccess(), t.GetOnFailure()), env, wf, out, logger)
+					runLifecycleHook(t.GetOnExit(), env, wf, out, logger)
 
 					if err != nil {
 						if t.GetRestartPolicy() != "Never" {
@@ -594,7 +605,9 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 //
 // The hook does not use the context of the run or of kit: kit cancels these
 // when it exits, and that must not kill a hook. Only a signal stops a hook.
-func runLifecycleHook(taskName string, wf *types.Workflow, out io.Writer, logger *log.Logger) {
+//
+// env is added to the env of the hook task (see hookEnv).
+func runLifecycleHook(taskName string, env types.EnvVars, wf *types.Workflow, out io.Writer, logger *log.Logger) {
 	if taskName == "" {
 		return
 	}
@@ -605,8 +618,35 @@ func runLifecycleHook(taskName string, wf *types.Workflow, out io.Writer, logger
 		logger.Printf("lifecycle hook: task %q not found", taskName)
 		return
 	}
+	// copy the env, so that we do not change the task in the workflow
+	taskEnv := types.EnvVars{}
+	for k, v := range t.Env {
+		taskEnv[k] = v
+	}
+	for k, v := range env {
+		taskEnv[k] = v
+	}
+	t.Env = taskEnv
 	p := proc.New(taskName, t, logger, types.Spec(*wf))
 	if err := p.Run(ctx, out, out); err != nil {
 		logger.Printf("lifecycle hook failed: %v", err)
 	}
+}
+
+// hookEnv returns the env that a lifecycle hook gets:
+//
+//   - KIT_TASK: the name of the task that ended, empty for a graph hook.
+//   - KIT_PHASE: succeeded, failed or cancelled.
+//   - KIT_EXIT_CODE: 0 if the run succeeded, the exit code of a host process
+//     that failed, else empty (kit does not know it).
+func hookEnv(taskName, phase string, err error) types.EnvVars {
+	exitCode := ""
+	var exitErr *exec.ExitError
+	switch {
+	case phase == "succeeded" && taskName != "":
+		exitCode = "0"
+	case errors.As(err, &exitErr):
+		exitCode = strconv.Itoa(exitErr.ExitCode())
+	}
+	return types.EnvVars{"KIT_TASK": taskName, "KIT_PHASE": phase, "KIT_EXIT_CODE": exitCode}
 }

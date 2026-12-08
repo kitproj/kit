@@ -57,3 +57,12 @@ func TestTask_GetOnFailure(t *testing.T) {
 		assert.Equal(t, "alert", task.GetOnFailure())
 	})
 }
+
+func TestLifecycle_GetOnExit(t *testing.T) {
+	var nilLifecycle *Lifecycle
+	assert.Equal(t, "", nilLifecycle.GetOnExit())
+	assert.Equal(t, "", (&Lifecycle{}).GetOnExit())
+	assert.Equal(t, "cleanup", (&Lifecycle{OnExit: "cleanup"}).GetOnExit())
+	assert.Equal(t, "", (&Task{}).GetOnExit())
+	assert.Equal(t, "cleanup", (&Task{Lifecycle: &Lifecycle{OnExit: "cleanup"}}).GetOnExit())
+}

@@ -82,6 +82,7 @@ tasks:
     default: true
     lifecycle:
       onFailure: postgres
+      onExit: ":build"
 `)
 	wf, err := load(t, root)
 	require.NoError(t, err)
@@ -91,6 +92,7 @@ tasks:
 	migrate := wf.Tasks["db:migrate"]
 	assert.Equal(t, Strings{"db:postgres", "build"}, migrate.Dependencies)
 	assert.Equal(t, "db:postgres", migrate.GetOnFailure())
+	assert.Equal(t, "build", migrate.GetOnExit())
 	assert.False(t, migrate.Default)
 	assert.Equal(t, "db", migrate.Group)
 	assert.Equal(t, dbDir, migrate.WorkingDir)

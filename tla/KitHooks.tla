@@ -2,15 +2,22 @@
 (***************************************************************************)
 (* A model of the lifecycle hooks in internal/run.go.                      *)
 (*                                                                         *)
-(* Each task has an onSuccess and an onFailure hook, and the workflow has  *)
-(* a graph onSuccess and onFailure hook. The workflow is a diamond: A and  *)
+(* Each task has an onSuccess, an onFailure and an onExit hook, and the   *)
+(* workflow has a graph onSuccess, onFailure and onExit hook. onExit runs  *)
+(* after each run, also a cancelled one. The workflow is a diamond: A and  *)
 (* B are jobs, C is a job that depends on A and B, and `kit C` requests C. *)
 (* Each job can succeed or fail, and has `restartPolicy: Never`.           *)
 (*                                                                         *)
 (* A task goroutine sets the final phase of its run (this sends a poison   *)
-(* pill), then runs the hook, then queues its children. The main loop      *)
+(* pill), then runs the onSuccess or onFailure hook, then onExit, then     *)
+(* queues its children. A cancelled run runs only onExit. The main loop    *)
 (* cancels the root context when the requested task succeeded or a task    *)
-(* failed. When all goroutines are done, it runs one graph hook.           *)
+(* failed. When all goroutines are done, it runs one graph hook, then the  *)
+(* graph onExit.                                                           *)
+(*                                                                         *)
+(* A hook gets a new signal context when it starts, so only a signal that  *)
+(* comes after the start stops it. The person can press Ctrl-C up to       *)
+(* MaxSigs times.                                                          *)
 (*                                                                         *)
 (* KitScheduler.tla has the details of the scheduler (node.mu, the stall   *)
 (* timers, statusEvents). This model leaves them out and has only the      *)
@@ -19,9 +26,11 @@
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS
-    Interrupt,   \* TRUE if the person can stop kit (SIGINT) at any time
-    FixHookCtx   \* the task hook does not use the context of the run, so
+    MaxSigs,     \* how many times the person can press Ctrl-C (SIGINT)
+    FixHookCtx,  \* the task hook does not use the context of the run, so
                  \* only a signal stops it (runLifecycleHook)
+    ExitOnCancel \* a cancelled run runs onExit (FALSE: the run returns
+                 \* before the hooks, as the code did before onExit)
 
 Tasks     == {"A", "B", "C"}
 Parents   == [t \in Tasks |-> IF t = "C" THEN {"A", "B"} ELSE {}]
@@ -37,23 +46,31 @@ VARIABLES
     toSend,      \* children that queueChildren has still to send
     hookRan,     \* the outcome whose task hook ran to the end, or "none"
     killed,      \* tasks whose hook a cancelled context killed
+    exitRan,     \* tasks whose onExit hook ran to the end
+    hookSig,     \* the value of sigs when the current hook of a task started
     events,      \* the events channel
     mainPc,      \* where the main loop is
     ctxDone,     \* the root context is cancelled
     completed,   \* graphCompleted in run.go
-    interrupted, \* the person stopped kit
-    graphHook    \* the graph hook that kit runs at exit
+    sigs,        \* how many times the person pressed Ctrl-C
+    graphHook,   \* the graph hook that kit runs at exit
+    graphExit    \* the graph onExit hook ran
 
-vars == <<phase, pc, toSend, hookRan, killed, events, mainPc, ctxDone,
-          completed, interrupted, graphHook>>
+vars == <<phase, pc, toSend, hookRan, killed, exitRan, hookSig, events,
+          mainPc, ctxDone, completed, sigs, graphHook, graphExit>>
+
+interrupted == sigs > 0
 
 TypeOK ==
     /\ phase \in [Tasks -> {"pending", "running", "cancelled"} \cup Outcomes]
-    /\ pc \in [Tasks -> {"unused", "run", "hook", "q", "fpill", "done"}]
+    /\ pc \in [Tasks -> {"unused", "run", "hook", "xhook", "q", "fpill", "done"}]
     /\ hookRan \in [Tasks -> {"none"} \cup Outcomes]
     /\ killed \subseteq Tasks
+    /\ exitRan \subseteq Tasks
+    /\ hookSig \in [Tasks -> 0..MaxSigs]
+    /\ sigs \in 0..MaxSigs
     /\ Len(events) <= EvCap
-    /\ mainPc \in {"loop", "drain", "ghook", "done"}
+    /\ mainPc \in {"loop", "drain", "ghook", "gexit", "done"}
     /\ graphHook \in {"none", "onSuccess", "onFailure"}
 
 -----------------------------------------------------------------------------
@@ -67,8 +84,9 @@ Failed == {t \in Tasks : phase[t] = "failed"}
 ForGraph(failed, done) ==
     IF failed THEN "onFailure" ELSE IF done THEN "onSuccess" ELSE "none"
 
-\* The context that the task hook runs with is cancelled.
-HookCancelled == IF FixHookCtx THEN interrupted ELSE ctxDone
+\* The context that the current hook of t runs with is cancelled. With the
+\* fix, it is a new signal context, so only a later signal cancels it.
+HookCancelled(t) == IF FixHookCtx THEN sigs > hookSig[t] ELSE ctxDone
 
 -----------------------------------------------------------------------------
 Init ==
@@ -77,13 +95,16 @@ Init ==
     /\ toSend = [t \in Tasks |-> {}]
     /\ hookRan = [t \in Tasks |-> "none"]
     /\ killed = {}
+    /\ exitRan = {}
+    /\ hookSig = [t \in Tasks |-> 0]
     \* the roots go in the channel in map order, which is random
     /\ events \in {<<"A", "B">>, <<"B", "A">>}
     /\ mainPc = "loop"
     /\ ctxDone = FALSE
     /\ completed = FALSE
-    /\ interrupted = FALSE
+    /\ sigs = 0
     /\ graphHook = "none"
+    /\ graphExit = FALSE
 
 -----------------------------------------------------------------------------
 (* The main loop *)
@@ -97,8 +118,8 @@ RecvPill ==
     /\ LET done == \A r \in Requested : phase[r] = "succeeded"
        IN /\ completed' = (completed \/ done)
           /\ ctxDone' = (ctxDone \/ done \/ Failed /= {})
-    /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, mainPc, interrupted,
-                   graphHook>>
+    /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, mainPc, sigs,
+                   graphHook, exitRan, hookSig, graphExit>>
 
 \* A task name. The scheduler starts at most one run of a task here (see
 \* FixDedupe in KitScheduler.tla), and only when no parent blocks it.
@@ -112,26 +133,27 @@ RecvTask ==
             /\ phase' = [phase EXCEPT ![t] = "running"]
        ELSE UNCHANGED <<pc, phase>>
     /\ UNCHANGED <<toSend, hookRan, killed, mainPc, ctxDone, completed,
-                   interrupted, graphHook>>
+                   sigs, graphHook, exitRan, hookSig, graphExit>>
 
-\* SIGINT: signal.NotifyContext cancels the root context.
+\* SIGINT: signal.NotifyContext cancels the root context and the context
+\* of each hook that runs.
 Interrupted ==
-    /\ Interrupt /\ ~interrupted /\ mainPc \in {"loop", "drain"}
-    /\ interrupted' = TRUE /\ ctxDone' = TRUE
+    /\ sigs < MaxSigs /\ mainPc \in {"loop", "drain"}
+    /\ sigs' = sigs + 1 /\ ctxDone' = TRUE
     /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, events, mainPc,
-                   completed, graphHook>>
+                   completed, graphHook, exitRan, hookSig, graphExit>>
 
 Shutdown ==
     /\ mainPc = "loop" /\ ctxDone
     /\ mainPc' = "drain"
     /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, events, ctxDone,
-                   completed, interrupted, graphHook>>
+                   completed, sigs, graphHook, exitRan, hookSig, graphExit>>
 
 Drain ==
     /\ mainPc = "drain" /\ events /= <<>>
     /\ events' = Tail(events)
     /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, mainPc, ctxDone,
-                   completed, interrupted, graphHook>>
+                   completed, sigs, graphHook, exitRan, hookSig, graphExit>>
 
 \* wg.Wait() returns; choose the graph hook.
 Finish ==
@@ -140,58 +162,83 @@ Finish ==
     /\ mainPc' = "ghook"
     /\ graphHook' = ForGraph(Failed /= {}, completed)
     /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, events, ctxDone,
-                   completed, interrupted>>
+                   completed, sigs, exitRan, hookSig, graphExit>>
 
-\* The graph hook runs with a new signal context, then kit returns.
+\* The graph hook runs with a new signal context.
 GraphHookEnd ==
     /\ mainPc = "ghook"
-    /\ mainPc' = "done"
+    /\ mainPc' = "gexit"
     /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, events, ctxDone,
-                   completed, interrupted, graphHook>>
+                   completed, sigs, graphHook, exitRan, hookSig, graphExit>>
+
+\* The graph onExit runs always, also after an interrupt, then kit returns.
+GraphExitEnd ==
+    /\ mainPc = "gexit"
+    /\ mainPc' = "done" /\ graphExit' = TRUE
+    /\ UNCHANGED <<phase, pc, toSend, hookRan, killed, events, ctxDone,
+                   completed, sigs, graphHook, exitRan, hookSig>>
 
 -----------------------------------------------------------------------------
 (* The goroutine of a task run. The labels follow the code in order:      *)
 (*   run    p.Run(ctx, ...), then setNodeStatus with the final phase       *)
 (*   hook   runLifecycleHook(hook.ForTask(...))                            *)
+(*   xhook  runLifecycleHook(t.GetOnExit())                                *)
 (*   q      queueChildren()                                                *)
 (*   fpill  the deferred poison pill                                       *)
 
 Goto(t, l) == pc' = [pc EXCEPT ![t] = l]
 
+\* A hook of t starts: runLifecycleHook makes a new signal context.
+StartHook(t) == hookSig' = [hookSig EXCEPT ![t] = sigs]
+
 Step(t) ==
-    \* The process exits. A cancelled context kills it.
+    \* The process exits. A cancelled context kills it. A cancelled run
+    \* runs only onExit.
     \/ /\ pc[t] = "run" /\ ctxDone
        /\ phase' = [phase EXCEPT ![t] = "cancelled"]
-       /\ SendEvent(PILL) /\ Goto(t, "fpill")
-       /\ UNCHANGED <<toSend, hookRan, killed>>
+       /\ SendEvent(PILL)
+       /\ IF ExitOnCancel
+          THEN Goto(t, "xhook") /\ StartHook(t)
+          ELSE Goto(t, "fpill") /\ UNCHANGED hookSig
+       /\ UNCHANGED <<toSend, hookRan, killed, exitRan>>
     \/ /\ pc[t] = "run" /\ ~ctxDone
        /\ \E r \in Outcomes : phase' = [phase EXCEPT ![t] = r]
-       /\ SendEvent(PILL) /\ Goto(t, "hook")
-       /\ UNCHANGED <<toSend, hookRan, killed>>
-    \* The hook ends. If its context was cancelled while it ran, it was killed.
+       /\ SendEvent(PILL) /\ Goto(t, "hook") /\ StartHook(t)
+       /\ UNCHANGED <<toSend, hookRan, killed, exitRan>>
+    \* The onSuccess or onFailure hook ends. If its context was cancelled
+    \* while it ran, it was killed. Then onExit starts.
     \/ /\ pc[t] = "hook"
-       /\ IF HookCancelled
+       /\ IF HookCancelled(t)
           THEN /\ killed' = killed \cup {t}
                /\ UNCHANGED hookRan
           ELSE /\ hookRan' = [hookRan EXCEPT ![t] = phase[t]]
                /\ UNCHANGED killed
+       /\ Goto(t, "xhook") /\ StartHook(t)
+       /\ UNCHANGED <<phase, events, toSend, exitRan>>
+    \* onExit ends. Then a succeeded run queues its children.
+    \/ /\ pc[t] = "xhook"
+       /\ IF HookCancelled(t)
+          THEN /\ killed' = killed \cup {t}
+               /\ UNCHANGED exitRan
+          ELSE /\ exitRan' = exitRan \cup {t}
+               /\ UNCHANGED killed
        /\ IF phase[t] = "succeeded"
           THEN Goto(t, "q") /\ toSend' = [toSend EXCEPT ![t] = Children(t)]
           ELSE Goto(t, "fpill") /\ UNCHANGED toSend
-       /\ UNCHANGED <<phase, events>>
+       /\ UNCHANGED <<phase, events, hookRan, hookSig>>
     \/ /\ pc[t] = "q" /\ toSend[t] /= {}
        /\ \E c \in toSend[t] :
             /\ SendEvent(c)
             /\ toSend' = [toSend EXCEPT ![t] = @ \ {c}]
-       /\ UNCHANGED <<phase, pc, hookRan, killed>>
+       /\ UNCHANGED <<phase, pc, hookRan, killed, exitRan, hookSig>>
     \/ /\ pc[t] = "q" /\ toSend[t] = {} /\ Goto(t, "fpill")
-       /\ UNCHANGED <<phase, toSend, hookRan, killed, events>>
+       /\ UNCHANGED <<phase, toSend, hookRan, killed, events, exitRan, hookSig>>
     \/ /\ pc[t] = "fpill" /\ SendEvent(PILL) /\ Goto(t, "done")
-       /\ UNCHANGED <<phase, toSend, hookRan, killed>>
+       /\ UNCHANGED <<phase, toSend, hookRan, killed, exitRan, hookSig>>
 
 Goroutine(t) ==
     /\ Step(t)
-    /\ UNCHANGED <<mainPc, ctxDone, completed, interrupted, graphHook>>
+    /\ UNCHANGED <<mainPc, ctxDone, completed, sigs, graphHook, graphExit>>
 
 -----------------------------------------------------------------------------
 \* kit exited. Stutter here, so that TLC does not call it a deadlock.
@@ -199,7 +246,7 @@ Exited == mainPc = "done" /\ UNCHANGED vars
 
 Next ==
     \/ RecvPill \/ RecvTask \/ Interrupted \/ Shutdown \/ Drain \/ Finish
-    \/ GraphHookEnd
+    \/ GraphHookEnd \/ GraphExitEnd
     \/ \E t \in Tasks : Goroutine(t)
     \/ Exited
 
@@ -226,7 +273,7 @@ ChildAfterParentHook ==
 \* The graph hook runs after all the task goroutines, and so all the task
 \* hooks, are done.
 GraphHookLast ==
-    mainPc \in {"ghook", "done"} => \A t \in Tasks : pc[t] \in {"unused", "done"}
+    mainPc \in {"ghook", "gexit", "done"} => \A t \in Tasks : pc[t] \in {"unused", "done"}
 
 \* When kit exits: if a task failed, onFailure ran; onSuccess ran only if
 \* the requested tasks succeeded; and without an interrupt or a failure,
@@ -242,4 +289,29 @@ GraphHookCorrect ==
 EveryHookRan ==
     (mainPc = "done" /\ ~interrupted) =>
         \A t \in Tasks : phase[t] \in Outcomes => hookRan[t] = phase[t]
+
+\* Without an interrupt, each run that started, also a run that kit
+\* cancelled (for example, B when A failed), had its onExit run to the end.
+EveryExitRan ==
+    (mainPc = "done" /\ ~interrupted) =>
+        \A t \in Tasks : pc[t] /= "unused" => t \in exitRan
+
+\* onExit of a run comes after its onSuccess or onFailure hook.
+ExitAfterOutcomeHook ==
+    \A t \in Tasks : (pc[t] = "xhook" /\ phase[t] \in Outcomes) =>
+        (hookRan[t] = phase[t] \/ t \in killed)
+
+\* A Ctrl-C does not stop the onExit of the run that it cancelled: only a
+\* later Ctrl-C does. With one Ctrl-C, a run that ended after it was
+\* cancelled had its onExit run to the end, if no hook of it ran when the
+\* Ctrl-C came.
+CancelledRunCleanedUp ==
+    (mainPc = "done" /\ sigs <= 1) =>
+        \A t \in Tasks : (phase[t] = "cancelled" /\ hookSig[t] = sigs) =>
+            t \in exitRan
+
+\* The graph onExit runs last, also after an interrupt.
+GraphExitLast ==
+    /\ mainPc = "done" => graphExit
+    /\ graphExit => \A t \in Tasks : pc[t] \in {"unused", "done"}
 =============================================================================

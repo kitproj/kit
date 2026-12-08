@@ -33,4 +33,17 @@ abbrev ForGraph.spec : Prop :=
   ∀ (failed : Bool) (completed : Bool) (onSuccess : GoString) (onFailure : GoString),
     ⦃ True ⦄ ForGraph failed completed onSuccess onFailure ⦃ fun result => ((failed = true) → (result = onFailure)) ∧ (((¬ (failed = true)) ∧ (completed = true)) → (result = onSuccess)) ∧ (((¬ (failed = true)) ∧ (¬ (completed = true))) → (result = (default : GoString))) ⦄
 
+/-- `func GraphPhase(failed bool, completed bool) string` (hook.go:43) -/
+def GraphPhase (failed : Bool) (completed : Bool) : GoM GoString := do
+  if failed then
+    return GoString.ofList [102, 97, 105, 108, 101, 100]
+  if completed then
+    return GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100]
+  return GoString.ofList [99, 97, 110, 99, 101, 108, 108, 101, 100]
+
+/-- The contract of `GraphPhase`. -/
+abbrev GraphPhase.spec : Prop :=
+  ∀ (failed : Bool) (completed : Bool),
+    ⦃ True ⦄ GraphPhase failed completed ⦃ fun result => ((failed = true) → (result = (GoString.ofList [102, 97, 105, 108, 101, 100]))) ∧ (((¬ (failed = true)) ∧ (completed = true)) → (result = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100]))) ∧ (((¬ (failed = true)) ∧ (¬ (completed = true))) → (result = (GoString.ofList [99, 97, 110, 99, 101, 108, 108, 101, 100]))) ⦄
+
 end Verify.Hook

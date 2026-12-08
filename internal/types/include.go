@@ -139,6 +139,9 @@ func (w *Workflow) mergeTasks(child *Workflow, prefix, dir string) error {
 			if lifecycle.OnFailure != "" {
 				lifecycle.OnFailure = rename(lifecycle.OnFailure)
 			}
+			if lifecycle.OnExit != "" {
+				lifecycle.OnExit = rename(lifecycle.OnExit)
+			}
 			task.Lifecycle = &lifecycle
 		}
 		task.Default = false

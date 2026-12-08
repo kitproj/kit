@@ -39,6 +39,7 @@ structure Include where
 structure Lifecycle where
   OnSuccess : GoString := default
   OnFailure : GoString := default
+  OnExit : GoString := default
   deriving Repr, DecidableEq, Inhabited
 
 /-- `type Metadata struct` -/
@@ -80,7 +81,7 @@ structure Volume where
   HostPath : HostPath := {}
   deriving Repr, DecidableEq, Inhabited
 
-/-- `func (l *Lifecycle) GetOnSuccess() string` (lifecycle.go:15) -/
+/-- `func (l *Lifecycle) GetOnSuccess() string` (lifecycle.go:18) -/
 def Lifecycle.GetOnSuccess (l : (Option Lifecycle)) : GoM GoString := do
   if l.isNone then
     return (default : GoString)
@@ -91,7 +92,7 @@ abbrev Lifecycle.GetOnSuccess.spec : Prop :=
   ∀ (l : (Option Lifecycle)),
     ⦃ True ⦄ Lifecycle.GetOnSuccess l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnSuccess))) ⦄
 
-/-- `func (l *Lifecycle) GetOnFailure() string` (lifecycle.go:26) -/
+/-- `func (l *Lifecycle) GetOnFailure() string` (lifecycle.go:29) -/
 def Lifecycle.GetOnFailure (l : (Option Lifecycle)) : GoM GoString := do
   if l.isNone then
     return (default : GoString)
@@ -101,6 +102,17 @@ def Lifecycle.GetOnFailure (l : (Option Lifecycle)) : GoM GoString := do
 abbrev Lifecycle.GetOnFailure.spec : Prop :=
   ∀ (l : (Option Lifecycle)),
     ⦃ True ⦄ Lifecycle.GetOnFailure l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnFailure))) ⦄
+
+/-- `func (l *Lifecycle) GetOnExit() string` (lifecycle.go:40) -/
+def Lifecycle.GetOnExit (l : (Option Lifecycle)) : GoM GoString := do
+  if l.isNone then
+    return (default : GoString)
+  return (← Ptr.get l).OnExit
+
+/-- The contract of `GetOnExit`. -/
+abbrev Lifecycle.GetOnExit.spec : Prop :=
+  ∀ (l : (Option Lifecycle)),
+    ⦃ True ⦄ Lifecycle.GetOnExit l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnExit))) ⦄
 
 /-- `func (p Port) GetHostPort() uint16` (port.go:76) -/
 def Port.GetHostPort (p : Port) : GoM UInt16 := do
