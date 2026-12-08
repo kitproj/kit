@@ -77,6 +77,8 @@ tasks:
 kit run  # Run the 'run' task and its dependencies
 ```
 
+To run a task when you give no task name, add `default: true` to one task. Then `kit` runs that task. Only one task can have `default: true`. If you give no task name and no task has `default: true`, kit stops with an error.
+
 ## Core Concepts
 
 ### Jobs vs Services
