@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"syscall"
 
@@ -140,14 +141,9 @@ func execute(args []string, stdout io.Writer) error {
 		split = []string{}
 	}
 
-	taskNames := opts.taskNames
-	if len(taskNames) == 0 {
-		for taskName, task := range wf.Tasks {
-			if task.Default {
-				taskNames = []string{taskName}
-				break
-			}
-		}
+	taskNames, err := selectTaskNames(opts.taskNames, wf, configPath)
+	if err != nil {
+		return err
 	}
 
 	logger := log.New(stdout, "", 0)
@@ -161,6 +157,39 @@ func execute(args []string, stdout io.Writer) error {
 		taskNames,
 		split,
 	), configPath)
+}
+
+// selectTaskNames returns the task names to run. If no task names are given,
+// it returns the one task with `default: true`.
+func selectTaskNames(taskNames []string, wf *types.Workflow, configPath string) ([]string, error) {
+	if len(taskNames) > 0 {
+		return taskNames, nil
+	}
+	var defaults, all []string
+	for taskName, task := range wf.Tasks {
+		all = append(all, taskName)
+		if task.Default {
+			defaults = append(defaults, taskName)
+		}
+	}
+	sort.Strings(defaults)
+	sort.Strings(all)
+	switch len(defaults) {
+	case 1:
+		return defaults, nil
+	case 0:
+		return nil, explainError(
+			"task selection failed: no task given and no task has `default: true`",
+			fmt.Sprintf("kit runs the task with `default: true` when no task is given; the tasks are: %s", strings.Join(all, ", ")),
+			fmt.Sprintf("give a task name, e.g. `kit <task>`, or add `default: true` to one task in %s", configPath),
+		)
+	default:
+		return nil, explainError(
+			fmt.Sprintf("task selection failed: more than one task has `default: true`: %s", strings.Join(defaults, ", ")),
+			"only one task can be the default task",
+			fmt.Sprintf("remove `default: true` from all but one task in %s, or give a task name", configPath),
+		)
+	}
 }
 
 func parseOptions(args []string) (*options, *flag.FlagSet, error) {

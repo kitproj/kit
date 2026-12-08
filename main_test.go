@@ -197,6 +197,88 @@ func TestRunWorkflowFailureIsActionable(t *testing.T) {
 	assert.Contains(t, stderr.String(), "kit: next: inspect the task output above or the logs/ directory and retry")
 }
 
+func TestRunWithNoTaskRunsTheDefaultTask(t *testing.T) {
+	tempDir := t.TempDir()
+	writeTestConfig(t, filepath.Join(tempDir, "tasks.yaml"), `tasks:
+  other:
+    command: ["false"]
+  job:
+    command: ["true"]
+    default: true
+`)
+
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+	exitCode := run([]string{"-C", tempDir, "-p", "0"}, stdout, stderr)
+
+	assert.Equal(t, 0, exitCode)
+	assert.Empty(t, stderr.String())
+	assert.Contains(t, stdout.String(), "[job]")
+	assert.NotContains(t, stdout.String(), "[other]")
+}
+
+func TestRunWithNoTaskAndNoDefaultTaskIsActionable(t *testing.T) {
+	tempDir := t.TempDir()
+	configPath := filepath.Join(tempDir, "tasks.yaml")
+	writeTestConfig(t, configPath, `tasks:
+  b:
+    command: ["true"]
+  a:
+    command: ["true"]
+`)
+
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+	exitCode := run([]string{"-C", tempDir, "-p", "0"}, stdout, stderr)
+
+	assert.Equal(t, 1, exitCode)
+	assert.Contains(t, stderr.String(), "kit: error: task selection failed: no task given and no task has `default: true`")
+	assert.Contains(t, stderr.String(), "the tasks are: a, b")
+	assert.Contains(t, stderr.String(), "kit: next: give a task name, e.g. `kit <task>`, or add `default: true` to one task in ")
+}
+
+func TestRunWithMoreThanOneDefaultTaskIsActionable(t *testing.T) {
+	tempDir := t.TempDir()
+	configPath := filepath.Join(tempDir, "tasks.yaml")
+	writeTestConfig(t, configPath, `tasks:
+  b:
+    command: ["true"]
+    default: true
+  a:
+    command: ["true"]
+    default: true
+`)
+
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+	exitCode := run([]string{"-C", tempDir, "-p", "0"}, stdout, stderr)
+
+	assert.Equal(t, 1, exitCode)
+	assert.Contains(t, stderr.String(), "kit: error: task selection failed: more than one task has `default: true`: a, b")
+	assert.Contains(t, stderr.String(), "kit: next: remove `default: true` from all but one task in ")
+}
+
+func TestRunWithTaskNameIgnoresDefaultTasks(t *testing.T) {
+	tempDir := t.TempDir()
+	writeTestConfig(t, filepath.Join(tempDir, "tasks.yaml"), `tasks:
+  a:
+    command: ["false"]
+    default: true
+  b:
+    command: ["false"]
+    default: true
+  job:
+    command: ["true"]
+`)
+
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+	exitCode := run([]string{"-C", tempDir, "-p", "0", "job"}, stdout, stderr)
+
+	assert.Equal(t, 0, exitCode)
+	assert.Empty(t, stderr.String())
+}
+
 func writeTestConfig(t *testing.T, path, contents string) {
 	t.Helper()
 	err := os.WriteFile(path, []byte(contents), 0644)
