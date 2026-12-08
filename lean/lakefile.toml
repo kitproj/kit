@@ -10,7 +10,7 @@ experimental.intrinsic = true
 [[require]]
 name = "go2lean"
 git = "https://github.com/kitproj/go2lean"
-rev = "v0.3.0"
+rev = "v0.4.0"
 subDir = "lean"
 
 [[lean_lib]]

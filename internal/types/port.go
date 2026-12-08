@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/kitproj/kit/internal/verified/port"
 )
 
 // A port to expose.
@@ -66,7 +64,15 @@ func (p Port) String() string {
 }
 
 // GetHostPort returns the host port, which defaults to the container port.
-// The rule lives in a package that is formally verified with go2lean.
+// A host port of 0 means "not set". The contracts are proved with go2lean:
+// go tool go2lean check ./internal/types
+//
+//lean:ensures p.HostPort != 0 ==> result == p.HostPort
+//lean:ensures p.HostPort == 0 ==> result == p.ContainerPort
+//lean:ensures p.ContainerPort != 0 ==> result != 0
 func (p Port) GetHostPort() uint16 {
-	return port.HostPort(p.ContainerPort, p.HostPort)
+	if p.HostPort == 0 {
+		return p.ContainerPort
+	}
+	return p.HostPort
 }
