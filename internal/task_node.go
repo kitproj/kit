@@ -2,7 +2,10 @@ package internal
 
 import (
 	"encoding/json"
+	"fmt"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/verified/phase"
@@ -30,7 +33,9 @@ type TaskNode struct {
 	cancel func()
 	// mu serializes execution so two instances of a task don't run at once
 	mu *sync.Mutex
-	// status guards the Phase, Message and cancel fields, which are
+	// gen counts the times this node let its children start
+	gen int
+	// status guards the Phase, Message, gen and cancel fields, which are
 	// written by task/timer goroutines and read by the main loop and the server
 	status sync.RWMutex
 }
@@ -40,6 +45,50 @@ func (n *TaskNode) setStatus(phase, message string) {
 	n.Phase = phase
 	n.Message = message
 	n.status.Unlock()
+}
+
+// markStalled sets the phase to "stalled" if the task is starting or
+// running. It reads and writes the phase in one step, so it cannot overwrite
+// a phase that the task goroutine set after a separate read.
+func (n *TaskNode) markStalled(timeout time.Duration) (string, bool) {
+	n.status.Lock()
+	defer n.status.Unlock()
+	if n.Phase != "starting" && n.Phase != "running" {
+		return "", false
+	}
+	// the message ends with the old phase, so unstall can restore it
+	n.Message = fmt.Sprintf("no output for %s or more while %s", timeout, n.Phase)
+	n.Phase = "stalled"
+	return n.Message, true
+}
+
+// unstall restores the phase from before markStalled, in one step.
+func (n *TaskNode) unstall() (string, bool) {
+	n.status.Lock()
+	defer n.status.Unlock()
+	if n.Phase != "stalled" {
+		return "", false
+	}
+	if strings.HasSuffix(n.Message, "starting") {
+		n.Phase = "starting"
+	} else {
+		n.Phase = "running"
+	}
+	n.Message = "output received"
+	return n.Phase, true
+}
+
+// nextGen records that the node lets its children start.
+func (n *TaskNode) nextGen() {
+	n.status.Lock()
+	n.gen++
+	n.status.Unlock()
+}
+
+func (n *TaskNode) getGen() int {
+	n.status.RLock()
+	defer n.status.RUnlock()
+	return n.gen
 }
 
 func (n *TaskNode) getPhase() string {
