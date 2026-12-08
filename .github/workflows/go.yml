@@ -26,3 +26,11 @@ jobs:
       - run: goimports -v -w . && git diff --exit-code
       - run: go build -v ./...
       - run: go test -v ./...
+
+      # The Lean models in lean/Verify/Gen are generated from internal/verified.
+      # This needs only Go; the proofs themselves are checked with
+      # `go tool go2lean check ./internal/verified/...`, which needs Lean (elan).
+      - name: Check the Lean models are up to date
+        run: |
+          go tool go2lean gen ./internal/verified/...
+          test -z "$(git status --porcelain)" || { git status --porcelain; git diff; echo "Run: go tool go2lean gen ./internal/verified/..."; exit 1; }

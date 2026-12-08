@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/kitproj/kit/internal/types"
+	"github.com/kitproj/kit/internal/verified/phase"
 )
 
 type TaskNode struct {
@@ -76,12 +77,6 @@ func (n *TaskNode) MarshalJSON() ([]byte, error) {
 }
 
 func (n *TaskNode) blocked() bool {
-	switch n.getPhase() {
-	case "running", "stalled":
-		return n.Task.GetType() == types.TaskTypeJob
-	case "succeeded", "skipped":
-		return false
-	default:
-		return true
-	}
+	// the rule is formally verified with go2lean
+	return phase.Blocked(n.getPhase(), n.Task.GetType() == types.TaskTypeJob)
 }
