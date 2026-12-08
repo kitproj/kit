@@ -183,6 +183,13 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 	wg := &sync.WaitGroup{}
 
 	statusEvents := make(chan *TaskNode, 100)
+	// Only the UI reads statusEvents. Without the UI, a send blocks for ever
+	// when the channel is full, so do not send.
+	sendStatus := func(node *TaskNode) {
+		if port > 0 {
+			statusEvents <- node
+		}
+	}
 
 	if port > 0 {
 		go StartServer(ctx, port, wg, subgraph, statusEvents)
@@ -197,17 +204,17 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 	for name, taskNode := range subgraph.Nodes {
 		stalledTime := taskNode.Task.GetStalledTimeout()
 		stallTimers[name] = time.AfterFunc(stalledTime, func() {
-			if phase := taskNode.getPhase(); phase == "starting" || phase == "running" {
-				// we suffix the message with "starting" so we can differentiate between a task that is starting and one that is running, later on we can change the message to "output received"
-				// and restore the phase to "running" or "starting"
-				taskNode.setStatus("stalled", fmt.Sprintf("no output for %s or more while %s", stalledTime, phase))
-				logger.Printf("[%s] %s\n", taskNode.Name, taskNode.getMessage())
-				statusEvents <- taskNode
+			if message, ok := taskNode.markStalled(stalledTime); ok {
+				logger.Printf("[%s] %s\n", taskNode.Name, message)
+				sendStatus(taskNode)
 			}
 		})
 	}
 
 	allRunning := false
+
+	// the parent gens of the last run of each task, see dispatches.fresh
+	lastRuns := dispatches{}
 
 	for {
 		select {
@@ -322,9 +329,14 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					allRunning = false
 				}
 
-			// if the event is a string, it is the name of the task to run
-			case string:
-				taskName := x
+			// the event is the name of the task to run
+			case string, childEvent:
+				var taskName string
+				if name, ok := x.(childEvent); ok {
+					taskName = string(name)
+				} else {
+					taskName = x.(string)
+				}
 
 				// we will only execute this task, if its parents are "succeeded" or "skipped" or ("running" and the task is a service)
 				blocked := false
@@ -340,29 +352,47 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					continue
 				}
 
+				parentGens := map[string]int{}
+				for _, parentName := range subgraph.Parents[taskName] {
+					parentGens[parentName] = subgraph.Nodes[parentName].getGen()
+				}
+				if _, ok := x.(childEvent); ok && !lastRuns.fresh(taskName, parentGens) {
+					// another parent queued this task for the same parent runs
+					continue
+				}
+				lastRuns.record(taskName, parentGens)
+
 				// we might already be pending, waiting, starting or running this task, so we don't want to start it again
 				node := subgraph.Nodes[taskName]
 
 				node.doCancel()
 				allRunning = false
 
+				// Make and store the cancel of the new run before the goroutine
+				// starts. If the goroutine stored it, a second event could come
+				// first and doCancel would not stop this run.
+				runCtx, runCancel := context.WithCancel(ctx)
+				node.setCancel(runCancel)
+
 				// each task is executed in a separate goroutine
 				wg.Add(1)
 
-				go func(node *TaskNode) {
+				go func(node *TaskNode, ctx context.Context, cancel context.CancelFunc) {
 
 					// lock the task, so we do not run two instances of it at the same time
 					node.mu.Lock()
 
-					ctx, cancel := context.WithCancel(ctx)
 					defer cancel()
-
-					node.setCancel(cancel)
 
 					// send a poison pill to indicate that we've finish and the main loop must check to see if we need to exit
 					defer func() { events <- poisonPill }()
 					defer wg.Done()
 					defer node.mu.Unlock()
+
+					// a newer run or the shutdown cancelled this run while it waited for the lock
+					if ctx.Err() != nil {
+						return
+					}
 
 					t := node.Task
 
@@ -380,18 +410,19 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
 						setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 						logger.Println(message)
-						statusEvents <- node
+						sendStatus(node)
 						events <- poisonPill
 					}
 
 					setNodeStatus(node, "waiting", "")
 
 					queueChildren := func() {
+						node.nextGen()
 						for _, child := range subgraph.Children[node.Name] {
 							// only queue tasks in the subgraph
 							if _, ok := subgraph.Nodes[child]; ok {
 								logger.Printf("queuing %q\n", child)
-								events <- child
+								events <- childEvent(child)
 							}
 						}
 					}
@@ -481,12 +512,12 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					// so when we tail the log file, we see the output immediately
 					buf := funcWriter(func(p []byte) (int, error) {
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
-						if node.getPhase() == "stalled" {
-							if strings.HasSuffix(node.getMessage(), "starting") {
-								setNodeStatus(node, "starting", "output received")
-							} else {
-								setNodeStatus(node, "running", "output received")
-							}
+						if _, ok := node.unstall(); ok {
+							stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
+							setTerminalTitle(workflowTitle(name, subgraph.Nodes))
+							logger.Println("output received")
+							sendStatus(node)
+							events <- poisonPill
 						}
 						n, err := file.Write(p)
 						if err != nil {
@@ -525,7 +556,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					}
 					queueChildren()
 
-				}(node)
+				}(node, runCtx, runCancel)
 			default:
 				panic(fmt.Sprintf("unexpected event: %v", event))
 			}
