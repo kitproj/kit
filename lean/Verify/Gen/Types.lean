@@ -95,7 +95,7 @@ abbrev Lifecycle.GetOnFailure.spec : Prop :=
   ∀ (l : (Option Lifecycle)),
     ⦃ True ⦄ Lifecycle.GetOnFailure l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnFailure))) ⦄
 
-/-- `func (p Port) GetHostPort() uint16` (port.go:73) -/
+/-- `func (p Port) GetHostPort() uint16` (port.go:76) -/
 def Port.GetHostPort (p : Port) : GoM UInt16 := do
   if p.HostPort = 0 then
     return p.ContainerPort
