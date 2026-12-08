@@ -113,7 +113,7 @@ abbrev Port.GetHostPort.spec : Prop :=
   ∀ (p : Port),
     ⦃ True ⦄ Port.GetHostPort p ⦃ fun result => (((p.HostPort.toNat : Int) ≠ 0) → ((result.toNat : Int) = (p.HostPort.toNat : Int))) ∧ (((p.HostPort.toNat : Int) = 0) → ((result.toNat : Int) = (p.ContainerPort.toNat : Int))) ∧ (((p.ContainerPort.toNat : Int) ≠ 0) → ((result.toNat : Int) ≠ 0)) ⦄
 
-/-- `func (p Probe) GetSuccessThreshold() int` (probe.go:144) -/
+/-- `func (p Probe) GetSuccessThreshold() int` (probe.go:155) -/
 def Probe.GetSuccessThreshold (p : Probe) : GoM Int64 := do
   if p.SuccessThreshold = 0 then
     return 1
@@ -124,7 +124,7 @@ abbrev Probe.GetSuccessThreshold.spec : Prop :=
   ∀ (p : Probe),
     ⦃ True ⦄ Probe.GetSuccessThreshold p ⦃ fun _ => True ⦄
 
-/-- `func (p Probe) GetFailureThreshold() int` (probe.go:137) -/
+/-- `func (p Probe) GetFailureThreshold() int` (probe.go:148) -/
 def Probe.GetFailureThreshold (p : Probe) : GoM Int64 := do
   if p.FailureThreshold = 0 then
     return 20

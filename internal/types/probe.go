@@ -65,7 +65,10 @@ func (p *Probe) Unstring(s string) error {
 	if err != nil {
 		return err
 	}
-	port := parsePort(u.Port())
+	port, err := parsePort(u.Port())
+	if err != nil {
+		return err
+	}
 	if u.Scheme == "tcp" {
 		p.TCPSocket = &TCPSocketAction{Port: port}
 	} else {
@@ -88,9 +91,17 @@ func (p *Probe) Unstring(s string) error {
 	return err
 }
 
-func parsePort(s string) uint16 {
-	port, _ := strconv.ParseUint(s, 10, 16)
-	return uint16(port)
+// parsePort parses the port of a URL. An empty port is 0, the default port.
+// url.Parse accepts any digits as a port, so a port out of range is an error.
+func parsePort(s string) (uint16, error) {
+	if s == "" {
+		return 0, nil
+	}
+	port, err := strconv.ParseUint(s, 10, 16)
+	if err != nil {
+		return 0, fmt.Errorf("invalid port %q", s)
+	}
+	return uint16(port), nil
 }
 
 func (p Probe) URL() *url.URL {
