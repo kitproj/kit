@@ -184,6 +184,24 @@ build:
   watch: src/  # Rebuild when files in src/ change
 ```
 
+#### Skip Tasks That Are Up to Date
+
+Use `targets` to skip a task when its output files are newer than its `watch` files.
+
+Use `status` to skip a task when a shell script exits with 0. Kit runs the script on the host with `sh -c`, in the task's working directory and environment. Kit runs it each time the task is queued (for example after a `watch` change). If `targets` is also set, kit skips the task only if the targets are also up to date. The output of the script goes to the task output.
+
+```yaml
+generate:
+  sh: protoc --go_out=. api.proto
+  status: test -f api.pb.go && grep -q v2 api.pb.go
+database:
+  image: postgres:14
+  ports: [5432:5432]
+  status: nc -z localhost 5432  # skip if a database is already up
+```
+
+A skipped task does not block its dependants, and kit does not restart it.
+
 #### Task Grouping
 
 Organize tasks visually in the UI:

@@ -82,6 +82,8 @@ type Task struct {
 	Dependencies Strings `json:"dependencies,omitempty"`
 	// A list of files this task will create. If these exist, and they're newer than the watched files, the task is skipped.
 	Targets Strings `json:"targets,omitempty"`
+	// A shell script that checks if the task is up to date. Kit runs it on the host with "sh -c", in the task's working directory and environment. If it exits with 0, the task is skipped. If targets are also set, the task is skipped only if the targets are also up to date.
+	Status string `json:"status,omitempty"`
 	// The restart policy, e.g. Always, Never, OnFailure. Defaults depends on the type of task.
 	RestartPolicy string `json:"restartPolicy,omitempty"`
 	// The timeout for the task to be considered stalled. If omitted, the task will be considered stalled after 30 seconds of no activity.
