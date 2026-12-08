@@ -1,7 +1,7 @@
 # EnvVars Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/env
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/EnvVars
 ```
 
 A list of environment variables.
@@ -10,11 +10,11 @@ A list of environment variables.
 | :------------------ | :--------- | :------------- | :---------------------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | Unknown identifiability | Forbidden         | Allowed               | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## env Type
+## EnvVars Type
 
 `object` ([EnvVars](workflow-defs-envvars.md))
 
-# env Properties
+# EnvVars Properties
 
 | Property | Type     | Required | Nullable       | Defined by                                                                                                                                                  |
 | :------- | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,7 +1,7 @@
 # Task Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Tasks/patternProperties/.*
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task
 ```
 
 A task is a container or a command to run.
@@ -10,11 +10,11 @@ A task is a container or a command to run.
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## .\* Type
+## Task Type
 
 `object` ([Task](workflow-defs-task.md))
 
-# .\* Properties
+# Task Properties
 
 | Property                            | Type      | Required | Nullable       | Defined by                                                                                                                                                          |
 | :---------------------------------- | :-------- | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -41,11 +41,12 @@ A task is a container or a command to run.
 | [semaphore](#semaphore)             | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-semaphore.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/semaphore")             |
 | [dependencies](#dependencies)       | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/dependencies")                            |
 | [targets](#targets)                 | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/targets")                                 |
-| [status](#status)                   | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")                                  |
+| [status](#status)                   | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")                   |
 | [restartPolicy](#restartpolicy)     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-restartpolicy.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/restartPolicy")     |
 | [stalledTimeout](#stalledtimeout)   | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-duration.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/stalledTimeout")                         |
 | [group](#group)                     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-group.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/group")                     |
 | [default](#default)                 | `boolean` | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-default.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/default")                 |
+| [lifecycle](#lifecycle)             | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/lifecycle")                             |
 
 ## type
 
@@ -123,13 +124,13 @@ Pull policy, e.g. Always, Never, IfNotPresent
 
 ## livenessProbe
 
-A probe to check if the task is alive, it will be restarted if not.
+A probe to check if the task is alive, it will be restarted if not. If omitted, the task is assumed to be alive.
 
 `livenessProbe`
 
 * is optional
 
-* Type: `object` ([Probe](workflow-defs-probe.md))
+* Type: `object` ([livenessProbe](workflow-defs-probe.md))
 
 * cannot be null
 
@@ -137,17 +138,17 @@ A probe to check if the task is alive, it will be restarted if not.
 
 ### livenessProbe Type
 
-`object` ([Probe](workflow-defs-probe.md))
+`object` ([livenessProbe](workflow-defs-probe.md))
 
 ## readinessProbe
 
-A probe to check if the task is alive, it will be restarted if not.
+A probe to check if the task is ready to serve requests. If omitted, the task is assumed to be ready if when the first port is open.
 
 `readinessProbe`
 
 * is optional
 
-* Type: `object` ([Probe](workflow-defs-probe.md))
+* Type: `object` ([readinessProbe](workflow-defs-probe.md))
 
 * cannot be null
 
@@ -155,7 +156,7 @@ A probe to check if the task is alive, it will be restarted if not.
 
 ### readinessProbe Type
 
-`object` ([Probe](workflow-defs-probe.md))
+`object` ([readinessProbe](workflow-defs-probe.md))
 
 ## command
 
@@ -285,13 +286,13 @@ The user to run the task as.
 
 ## env
 
-A list of environment variables.
+Environment variables to set in the container or on the host
 
 `env`
 
 * is optional
 
-* Type: `object` ([EnvVars](workflow-defs-envvars.md))
+* Type: `object` ([env](workflow-defs-envvars.md))
 
 * cannot be null
 
@@ -299,7 +300,7 @@ A list of environment variables.
 
 ### env Type
 
-`object` ([EnvVars](workflow-defs-envvars.md))
+`object` ([env](workflow-defs-envvars.md))
 
 ## envfile
 
@@ -321,7 +322,7 @@ Environment file (e.g. .env) to use
 
 ## ports
 
-A list of ports to expose.
+The ports to expose
 
 `ports`
 
@@ -507,7 +508,7 @@ The timeout for the task to be considered stalled. If omitted, the task will be 
 
 * is optional
 
-* Type: `object` ([Duration](workflow-defs-duration.md))
+* Type: `object` ([stalledTimeout](workflow-defs-duration.md))
 
 * cannot be null
 
@@ -515,7 +516,7 @@ The timeout for the task to be considered stalled. If omitted, the task will be 
 
 ### stalledTimeout Type
 
-`object` ([Duration](workflow-defs-duration.md))
+`object` ([stalledTimeout](workflow-defs-duration.md))
 
 ## group
 
@@ -552,3 +553,21 @@ Whether this is the default task to run if no task is specified.
 ### default Type
 
 `boolean` ([default](workflow-defs-task-properties-default.md))
+
+## lifecycle
+
+Lifecycle describes actions that the system should take in response to task lifecycle events.
+
+`lifecycle`
+
+* is optional
+
+* Type: `object` ([lifecycle](workflow-defs-lifecycle.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/lifecycle")
+
+### lifecycle Type
+
+`object` ([lifecycle](workflow-defs-lifecycle.md))

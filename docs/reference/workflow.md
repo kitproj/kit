@@ -6,13 +6,17 @@ https://github.com/kitproj/kit/internal/types/workflow
 
 
 
-| Abstract            | Extensible | Status         | Identifiable            | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                    |
-| :------------------ | :--------- | :------------- | :---------------------- | :---------------- | :-------------------- | :------------------ | :---------------------------------------------------------------------------- |
-| Can be instantiated | No         | Unknown status | Unknown identifiability | Forbidden         | Allowed               | none                | [workflow.schema.json](../../out/workflow.schema.json "open original schema") |
+| Abstract               | Extensible | Status         | Identifiable            | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                    |
+| :--------------------- | :--------- | :------------- | :---------------------- | :---------------- | :-------------------- | :------------------ | :---------------------------------------------------------------------------- |
+| Cannot be instantiated | Yes        | Unknown status | Unknown identifiability | Forbidden         | Allowed               | none                | [workflow.schema.json](../../out/workflow.schema.json "open original schema") |
 
 ## Untitled schema Type
 
-unknown
+merged type ([Details](workflow.md))
+
+all of
+
+* [Workflow](workflow-defs-workflow.md "check type definition")
 
 # Untitled schema Definitions
 
@@ -185,6 +189,86 @@ Path of the directory on the host.
 
 `string` ([path](workflow-defs-hostpath-properties-path.md))
 
+## Definitions group Include
+
+Reference this group by using
+
+```json
+{"$ref":"https://github.com/kitproj/kit/internal/types/workflow#/$defs/Include"}
+```
+
+| Property | Type | Required | Nullable | Defined by |
+| :------- | :--- | :------- | :------- | :--------- |
+
+## Definitions group Lifecycle
+
+Reference this group by using
+
+```json
+{"$ref":"https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle"}
+```
+
+| Property                | Type     | Required | Nullable       | Defined by                                                                                                                                                        |
+| :---------------------- | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [onSuccess](#onsuccess) | `string` | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle-properties-onsuccess.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onSuccess") |
+| [onFailure](#onfailure) | `string` | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle-properties-onfailure.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onFailure") |
+| [onExit](#onexit)       | `string` | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle-properties-onexit.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onExit")       |
+
+### onSuccess
+
+OnSuccess is the name of the task to run after the task/graph succeeds.
+
+`onSuccess`
+
+* is optional
+
+* Type: `string` ([onSuccess](workflow-defs-lifecycle-properties-onsuccess.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle-properties-onsuccess.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onSuccess")
+
+#### onSuccess Type
+
+`string` ([onSuccess](workflow-defs-lifecycle-properties-onsuccess.md))
+
+### onFailure
+
+OnFailure is the name of the task to run after the task/graph fails.
+
+`onFailure`
+
+* is optional
+
+* Type: `string` ([onFailure](workflow-defs-lifecycle-properties-onfailure.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle-properties-onfailure.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onFailure")
+
+#### onFailure Type
+
+`string` ([onFailure](workflow-defs-lifecycle-properties-onfailure.md))
+
+### onExit
+
+OnExit is the name of the task to run after the task/graph ends, whatever the result: it succeeded, failed or was cancelled (for example, by Ctrl-C).
+It runs after OnSuccess or OnFailure. Use it to clean up.
+
+`onExit`
+
+* is optional
+
+* Type: `string` ([onExit](workflow-defs-lifecycle-properties-onexit.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle-properties-onexit.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle/properties/onExit")
+
+#### onExit Type
+
+`string` ([onExit](workflow-defs-lifecycle-properties-onexit.md))
+
 ## Definitions group Port
 
 Reference this group by using
@@ -264,13 +348,13 @@ Reference this group by using
 
 ### tcpSocket
 
-TCPSocketAction describes an action based on opening a socket
+The action to perform.
 
 `tcpSocket`
 
 * is optional
 
-* Type: `object` ([TCPSocketAction](workflow-defs-tcpsocketaction.md))
+* Type: `object` ([tcpSocket](workflow-defs-tcpsocketaction.md))
 
 * cannot be null
 
@@ -278,17 +362,17 @@ TCPSocketAction describes an action based on opening a socket
 
 #### tcpSocket Type
 
-`object` ([TCPSocketAction](workflow-defs-tcpsocketaction.md))
+`object` ([tcpSocket](workflow-defs-tcpsocketaction.md))
 
 ### httpGet
 
-HTTPGetAction describes an action based on HTTP Locks requests.
+The action to perform.
 
 `httpGet`
 
 * is optional
 
-* Type: `object` ([HTTPGetAction](workflow-defs-httpgetaction.md))
+* Type: `object` ([httpGet](workflow-defs-httpgetaction.md))
 
 * cannot be null
 
@@ -296,7 +380,7 @@ HTTPGetAction describes an action based on HTTP Locks requests.
 
 #### httpGet Type
 
-`object` ([HTTPGetAction](workflow-defs-httpgetaction.md))
+`object` ([httpGet](workflow-defs-httpgetaction.md))
 
 ### initialDelaySeconds
 
@@ -444,10 +528,12 @@ Reference this group by using
 | [semaphore](#semaphore)             | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-semaphore.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/semaphore")             |
 | [dependencies](#dependencies)       | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/dependencies")                            |
 | [targets](#targets)                 | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/targets")                                 |
+| [status](#status)                   | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")                   |
 | [restartPolicy](#restartpolicy)     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-restartpolicy.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/restartPolicy")     |
 | [stalledTimeout](#stalledtimeout)   | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-duration.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/stalledTimeout")                         |
 | [group](#group)                     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-group.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/group")                     |
 | [default](#default)                 | `boolean` | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-default.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/default")                 |
+| [lifecycle](#lifecycle)             | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/lifecycle")                             |
 
 ### type
 
@@ -525,13 +611,13 @@ Pull policy, e.g. Always, Never, IfNotPresent
 
 ### livenessProbe
 
-A probe to check if the task is alive, it will be restarted if not.
+A probe to check if the task is alive, it will be restarted if not. If omitted, the task is assumed to be alive.
 
 `livenessProbe`
 
 * is optional
 
-* Type: `object` ([Probe](workflow-defs-probe.md))
+* Type: `object` ([livenessProbe](workflow-defs-probe.md))
 
 * cannot be null
 
@@ -539,17 +625,17 @@ A probe to check if the task is alive, it will be restarted if not.
 
 #### livenessProbe Type
 
-`object` ([Probe](workflow-defs-probe.md))
+`object` ([livenessProbe](workflow-defs-probe.md))
 
 ### readinessProbe
 
-A probe to check if the task is alive, it will be restarted if not.
+A probe to check if the task is ready to serve requests. If omitted, the task is assumed to be ready if when the first port is open.
 
 `readinessProbe`
 
 * is optional
 
-* Type: `object` ([Probe](workflow-defs-probe.md))
+* Type: `object` ([readinessProbe](workflow-defs-probe.md))
 
 * cannot be null
 
@@ -557,7 +643,7 @@ A probe to check if the task is alive, it will be restarted if not.
 
 #### readinessProbe Type
 
-`object` ([Probe](workflow-defs-probe.md))
+`object` ([readinessProbe](workflow-defs-probe.md))
 
 ### command
 
@@ -687,13 +773,13 @@ The user to run the task as.
 
 ### env
 
-A list of environment variables.
+Environment variables to set in the container or on the host
 
 `env`
 
 * is optional
 
-* Type: `object` ([EnvVars](workflow-defs-envvars.md))
+* Type: `object` ([env](workflow-defs-envvars.md))
 
 * cannot be null
 
@@ -701,7 +787,7 @@ A list of environment variables.
 
 #### env Type
 
-`object` ([EnvVars](workflow-defs-envvars.md))
+`object` ([env](workflow-defs-envvars.md))
 
 ### envfile
 
@@ -723,7 +809,7 @@ Environment file (e.g. .env) to use
 
 ### ports
 
-A list of ports to expose.
+The ports to expose
 
 `ports`
 
@@ -865,6 +951,24 @@ A list of files this task will create. If these exist, and they're newer than th
 
 `string[]`
 
+### status
+
+A shell script that checks if the task is up to date. Kit runs it on the host with "sh -c", in the task's working directory and environment. If it exits with 0, the task is skipped. If targets are also set, the task is skipped only if the targets are also up to date.
+
+`status`
+
+* is optional
+
+* Type: `string` ([status](workflow-defs-task-properties-status.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")
+
+#### status Type
+
+`string` ([status](workflow-defs-task-properties-status.md))
+
 ### restartPolicy
 
 The restart policy, e.g. Always, Never, OnFailure. Defaults depends on the type of task.
@@ -891,7 +995,7 @@ The timeout for the task to be considered stalled. If omitted, the task will be 
 
 * is optional
 
-* Type: `object` ([Duration](workflow-defs-duration.md))
+* Type: `object` ([stalledTimeout](workflow-defs-duration.md))
 
 * cannot be null
 
@@ -899,7 +1003,7 @@ The timeout for the task to be considered stalled. If omitted, the task will be 
 
 #### stalledTimeout Type
 
-`object` ([Duration](workflow-defs-duration.md))
+`object` ([stalledTimeout](workflow-defs-duration.md))
 
 ### group
 
@@ -936,6 +1040,24 @@ Whether this is the default task to run if no task is specified.
 #### default Type
 
 `boolean` ([default](workflow-defs-task-properties-default.md))
+
+### lifecycle
+
+Lifecycle describes actions that the system should take in response to task lifecycle events.
+
+`lifecycle`
+
+* is optional
+
+* Type: `object` ([lifecycle](workflow-defs-lifecycle.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/lifecycle")
+
+#### lifecycle Type
+
+`object` ([lifecycle](workflow-defs-lifecycle.md))
 
 ## Definitions group Tasks
 
@@ -1006,7 +1128,7 @@ HostPath represents a pre-existing file or directory on the host machine that is
 
 * is required
 
-* Type: `object` ([HostPath](workflow-defs-hostpath.md))
+* Type: `object` ([hostPath](workflow-defs-hostpath.md))
 
 * cannot be null
 
@@ -1014,7 +1136,7 @@ HostPath represents a pre-existing file or directory on the host machine that is
 
 #### hostPath Type
 
-`object` ([HostPath](workflow-defs-hostpath.md))
+`object` ([hostPath](workflow-defs-hostpath.md))
 
 ## Definitions group VolumeMount
 
@@ -1082,6 +1204,8 @@ Reference this group by using
 | [semaphores](#semaphores)                                       | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-workflow-properties-semaphores.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/semaphores")                                       |
 | [env](#env-1)                                                   | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-envvars.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/env")                                                                     |
 | [envfile](#envfile-1)                                           | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-envfile.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/envfile")                                                                 |
+| [lifecycle](#lifecycle-1)                                       | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/lifecycle")                                                             |
+| [includes](#includes)                                           | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-workflow-properties-includes.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/includes")                                           |
 
 ### port
 
@@ -1127,7 +1251,7 @@ Reference this group by using
 
 * is optional
 
-* Type: `object` ([Tasks](workflow-defs-tasks.md))
+* Type: `object` ([tasks](workflow-defs-tasks.md))
 
 * cannot be null
 
@@ -1135,7 +1259,7 @@ Reference this group by using
 
 #### tasks Type
 
-`object` ([Tasks](workflow-defs-tasks.md))
+`object` ([tasks](workflow-defs-tasks.md))
 
 ### volumes
 
@@ -1181,7 +1305,7 @@ A list of environment variables.
 
 * is optional
 
-* Type: `object` ([EnvVars](workflow-defs-envvars.md))
+* Type: `object` ([env](workflow-defs-envvars.md))
 
 * cannot be null
 
@@ -1189,7 +1313,7 @@ A list of environment variables.
 
 #### env Type
 
-`object` ([EnvVars](workflow-defs-envvars.md))
+`object` ([env](workflow-defs-envvars.md))
 
 ### envfile
 
@@ -1208,3 +1332,39 @@ A list of environment variables.
 #### envfile Type
 
 `string[]`
+
+### lifecycle
+
+Lifecycle describes actions that the system should take in response to lifecycle events.
+
+`lifecycle`
+
+* is optional
+
+* Type: `object` ([lifecycle](workflow-defs-lifecycle.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/lifecycle")
+
+#### lifecycle Type
+
+`object` ([lifecycle](workflow-defs-lifecycle.md))
+
+### includes
+
+
+
+`includes`
+
+* is optional
+
+* Type: `object` ([includes](workflow-defs-workflow-properties-includes.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-workflow-properties-includes.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/includes")
+
+#### includes Type
+
+`object` ([includes](workflow-defs-workflow-properties-includes.md))

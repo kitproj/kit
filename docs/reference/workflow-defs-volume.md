@@ -1,7 +1,7 @@
 # Volume Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/volumes/items
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Volume
 ```
 
 
@@ -10,11 +10,11 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/propertie
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## items Type
+## Volume Type
 
 `object` ([Volume](workflow-defs-volume.md))
 
-# items Properties
+# Volume Properties
 
 | Property              | Type     | Required | Nullable       | Defined by                                                                                                                                        |
 | :-------------------- | :------- | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -47,7 +47,7 @@ HostPath represents a pre-existing file or directory on the host machine that is
 
 * is required
 
-* Type: `object` ([HostPath](workflow-defs-hostpath.md))
+* Type: `object` ([hostPath](workflow-defs-hostpath.md))
 
 * cannot be null
 
@@ -55,4 +55,4 @@ HostPath represents a pre-existing file or directory on the host machine that is
 
 ### hostPath Type
 
-`object` ([HostPath](workflow-defs-hostpath.md))
+`object` ([hostPath](workflow-defs-hostpath.md))

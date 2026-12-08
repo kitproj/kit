@@ -1,7 +1,7 @@
 # HTTPGetAction Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Probe/properties/httpGet
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/HTTPGetAction
 ```
 
 HTTPGetAction describes an action based on HTTP Locks requests.
@@ -10,11 +10,11 @@ HTTPGetAction describes an action based on HTTP Locks requests.
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## httpGet Type
+## HTTPGetAction Type
 
 `object` ([HTTPGetAction](workflow-defs-httpgetaction.md))
 
-# httpGet Properties
+# HTTPGetAction Properties
 
 | Property          | Type      | Required | Nullable       | Defined by                                                                                                                                                          |
 | :---------------- | :-------- | :------- | :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

@@ -1,7 +1,7 @@
 # Tasks Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/tasks
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Tasks
 ```
 
 
@@ -10,11 +10,11 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/propertie
 | :------------------ | :--------- | :------------- | :---------------------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | Unknown identifiability | Forbidden         | Allowed               | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## tasks Type
+## Tasks Type
 
 `object` ([Tasks](workflow-defs-tasks.md))
 
-# tasks Properties
+# Tasks Properties
 
 | Property | Type     | Required | Nullable       | Defined by                                                                                                                          |
 | :------- | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------- |
