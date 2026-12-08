@@ -125,6 +125,10 @@ func execute(args []string, stdout io.Writer) error {
 		return nil
 	}
 
+	if err := wf.ResolveIncludes(configFile); err != nil {
+		return explainIncludeError(configPath, err)
+	}
+
 	port := opts.port
 	if port == -1 {
 		if wf.Port != nil {
@@ -279,6 +283,14 @@ func explainConfigParseError(path, source string, err error) error {
 		fmt.Sprintf("config parse failed for %s (source=%s): %v", path, source, err),
 		"the config file contains invalid YAML or unsupported fields",
 		"fix the config file and retry",
+	)
+}
+
+func explainIncludeError(path string, err error) error {
+	return explainError(
+		fmt.Sprintf("config include failed for %s: %v", path, err),
+		"an included workflow file is missing, invalid, or clashes with another file",
+		"fix the includes in the config file and retry",
 	)
 }
 

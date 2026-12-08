@@ -16,6 +16,8 @@
 
 * [HostPath](./workflow-defs-hostpath.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/HostPath`
 
+* [Include](./workflow-defs-include.md "Include is another workflow file to include") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Include`
+
 * [Port](./workflow-defs-port.md "A port to expose") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Port`
 
 * [Probe](./workflow-defs-probe.md "A probe to check if the task is alive, it will be restarted if not") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Probe`

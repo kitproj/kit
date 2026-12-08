@@ -202,6 +202,42 @@ tasks:
     group: frontend
 ```
 
+#### Including Other Workflow Files
+
+Use `includes` to get tasks from other workflow files. The key is the namespace. Kit adds the prefix `<namespace>:` to each included task name.
+
+```yaml
+includes:
+  db: ./db/tasks.yaml          # a file
+  api: ./api                   # a directory: kit uses ./api/tasks.yaml
+  tools:
+    file: ../shared/tools.yaml
+    dir: .                     # working directory of the included tasks
+    optional: true             # no error if the file does not exist
+tasks:
+  up:
+    dependencies: [db:migrate, api:run]
+```
+
+```yaml
+# db/tasks.yaml
+tasks:
+  postgres:
+    image: postgres:16
+    ports: [5432]
+  migrate:
+    dependencies: [postgres, ":build"]  # db:postgres, and build in the root file
+    command: ./migrate.sh               # runs in ./db
+```
+
+- Paths in `includes` are relative to the file that has the `includes` field.
+- Included host and Kubernetes tasks run in the directory of the included file. Set `dir` to change this. (Taskfile runs them in the root directory.) Kit does not change `workingDir` of container tasks, because it is a path in the container.
+- In an included file, the names in `dependencies` and `lifecycle` refer to tasks in the same file. Start a name with `:` to refer to a task in the root file.
+- The `env` and `envfile` of an included file apply only to its tasks. Its `volumes` and `semaphores` are merged by name. Kit ignores its `port`, `terminationGracePeriodSeconds`, `lifecycle` and `default` tasks.
+- An included task without a `group` gets the namespace as its group.
+- Included files can include other files (`a:b:task`). Kit stops with an error if it finds a cycle or two tasks with the same name.
+- Run an included task with `kit db:migrate`. `kit -w` does not write the included tasks into the root file.
+
 ## Documentation
 
 - [Examples](docs/examples) - Practical examples (MySQL, Kafka, etc.)
