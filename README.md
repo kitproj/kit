@@ -1,5 +1,7 @@
 # Kit - Unified Workflow Engine for Software Development
 
+<img src="docs/images/logo.png" alt="Kit mascot: a blue raccoon at a laptop" width="128" align="right">
+
 [![CodeQL](https://github.com/kitproj/kit/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/kitproj/kit/actions/workflows/codeql-analysis.yml)
 [![Go](https://github.com/kitproj/kit/actions/workflows/go.yml/badge.svg)](https://github.com/kitproj/kit/actions/workflows/go.yml)
 
