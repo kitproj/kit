@@ -56,6 +56,12 @@ tla/run.sh            # all configs
 tla/run.sh DoubleRun  # one config
 ```
 
+`tla/check.sh` runs all the configs and compares each result with the
+expected one: `Fixed` must find no error, and each bug config must still find
+its bug. The `TLA+` GitHub workflow runs it when `tla/` changes. If
+`TLA2TOOLS` names the jar and `java` is on the PATH, the scripts run TLC
+directly, not in a container.
+
 The configs set `StatusCap` to 3 when the UI reads `statusEvents`. A larger
 capacity gives the same behaviours but many more states.
 
@@ -134,4 +140,3 @@ store of the cancel: that change only makes a superseded run stop sooner.
   run has the lock.
 - Add `mutex` and `semaphore`, and a watcher that sends a task name again.
 - Add `Terminates` (`<>(mainPc = "done")`) under `FairSpec`.
-- Run TLC in CI with a small `make tla` target.
