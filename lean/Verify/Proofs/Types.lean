@@ -1,0 +1,29 @@
+/-
+Proofs of the contracts in Types.
+
+go2lean made this file. `go2lean gen` adds a proof for each new
+function; it does not change the proofs that are here.
+-/
+import Verify.Gen.Types
+import Verify.Proofs.Envvar
+
+open Go2Lean Std.WP
+
+namespace Verify.Types
+
+theorem Port.GetHostPort.correct : Port.GetHostPort.spec := by
+  intro p
+  go_verify [Port.GetHostPort]
+go_spec Port.GetHostPort.correct
+
+theorem Probe.GetSuccessThreshold.correct : Probe.GetSuccessThreshold.spec := by
+  intro p
+  go_verify [Probe.GetSuccessThreshold]
+go_spec Probe.GetSuccessThreshold.correct
+
+theorem Probe.GetFailureThreshold.correct : Probe.GetFailureThreshold.spec := by
+  intro p
+  go_verify [Probe.GetFailureThreshold]
+go_spec Probe.GetFailureThreshold.correct
+
+end Verify.Types

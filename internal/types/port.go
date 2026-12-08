@@ -63,6 +63,13 @@ func (p Port) String() string {
 	return fmt.Sprintf("%d:%d", p.ContainerPort, p.GetHostPort())
 }
 
+// GetHostPort returns the host port, which defaults to the container port.
+// A host port of 0 means "not set". The contracts are proved with go2lean:
+// go tool go2lean check ./internal/types
+//
+//lean:ensures p.HostPort != 0 ==> result == p.HostPort
+//lean:ensures p.HostPort == 0 ==> result == p.ContainerPort
+//lean:ensures p.ContainerPort != 0 ==> result != 0
 func (p Port) GetHostPort() uint16 {
 	if p.HostPort == 0 {
 		return p.ContainerPort

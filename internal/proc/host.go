@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/kitproj/kit/internal/metrics"
 	"github.com/kitproj/kit/internal/types"
 )
 
@@ -40,21 +39,20 @@ func (h *host) Run(ctx context.Context, stdout, stderr io.Writer) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,
 	}
-	cmd.Env = append(environ, os.Environ()...)
+	// spec env takes precedence over the inherited environment (exec is last-wins)
+	cmd.Env = append(os.Environ(), environ...)
 	log := h.log
 	log.Println("starting process")
 	err = cmd.Start()
 	if err != nil {
 		return fmt.Errorf("failed to start process: %w", err)
 	}
-	// capture pgid straight away because it's not available after the process exits,
-	// the process may exit and leave children behind.
+	// Setpgid makes the process the leader of a new process group, so the
+	// group id is the pid. Do not ask the kernel: Getpgid fails with ESRCH if
+	// the process has already exited, and the process may leave children behind.
 	pid := cmd.Process.Pid
 	h.pid = pid
-	pgid, err := syscall.Getpgid(pid)
-	if err != nil {
-		return fmt.Errorf("failed get pgid: %w", err)
-	}
+	pgid := pid
 	go func() {
 		<-ctx.Done()
 		if err := h.stop(pgid); err != nil {
@@ -87,16 +85,4 @@ func ignoreProcessFinishedErr(err error) error {
 		return err
 	}
 	return nil
-}
-
-func (h *host) GetMetrics(ctx context.Context) (*types.Metrics, error) {
-	command := metrics.GetPSCommand(h.pid)
-	cmd := exec.CommandContext(ctx, command[0], command[1:]...)
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get process metrics for pid %d: %w, output: %s", h.pid, err, string(output))
-	}
-
-	return metrics.ParsePSOutput(string(output))
 }

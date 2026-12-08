@@ -26,7 +26,6 @@ import (
 	"github.com/docker/docker/pkg/stdcopy"
 	"github.com/docker/docker/registry"
 	"github.com/docker/go-connections/nat"
-	"github.com/kitproj/kit/internal/metrics"
 	"github.com/kitproj/kit/internal/types"
 	v1 "github.com/opencontainers/image-spec/specs-go/v1"
 	"k8s.io/utils/strings/slices"
@@ -51,8 +50,13 @@ func (c *container) Run(ctx context.Context, stdout, stderr io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("failed to create docker client: %w", err)
 	}
-	defer cli.Close()
 	c.cli = cli
+	// close the client once the context is done rather than when Run returns:
+	// the metrics goroutine keeps using c.cli until ctx is cancelled
+	go func() {
+		<-ctx.Done()
+		cli.Close()
+	}()
 
 	dockerfile := filepath.Join(c.Image, "Dockerfile")
 	id, existingHash, err := c.getContainer(ctx, cli)
@@ -307,24 +311,6 @@ func ignoreNotExist(err error) error {
 	}
 	return err
 
-}
-
-func (c *container) GetMetrics(ctx context.Context) (*types.Metrics, error) {
-	// Initialize Docker client if not already done
-
-	command := metrics.GetProcFSCommand(1) // PID 1
-
-	// Use Docker API for exec instead of command line
-	output, err := c.execInContainer(ctx, command)
-	if err != nil {
-		return nil, fmt.Errorf("docker exec failed for container %s: %w", c.name, err)
-	}
-
-	metrics, err := metrics.ParseProcFSOutput(string(output))
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse process metrics for container %s: %w", c.name, err)
-	}
-	return metrics, nil
 }
 
 func (c *container) execInContainer(ctx context.Context, command []string) ([]byte, error) {

@@ -3,7 +3,8 @@ package types
 import (
 	"encoding/json"
 	"fmt"
-	"strings"
+
+	"github.com/kitproj/kit/internal/verified/envvar"
 )
 
 // A environment variable.
@@ -17,15 +18,14 @@ func (v EnvVar) String() (string, error) {
 }
 
 func (v *EnvVar) Unstring(s string) error {
-	parts := strings.Split(s, "=")
-	switch len(parts) {
-	case 2:
-		v.Name = parts[0]
-		v.Value = parts[1]
-		return nil
-	default:
+	// split at the first '=' (the index is formally verified with go2lean)
+	i := envvar.IndexEq(s)
+	if i < 0 {
 		return fmt.Errorf("invalid EnvVar string %q", s)
 	}
+	v.Name = s[:i]
+	v.Value = s[i+1:]
+	return nil
 }
 
 func (v *EnvVar) UnmarshalJSON(data []byte) error {
