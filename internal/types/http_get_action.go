@@ -3,7 +3,6 @@ package types
 import (
 	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 )
 
@@ -27,8 +26,11 @@ func (a *HTTPGetAction) Unstring(s string) error {
 		return err
 	}
 	a.Scheme = x.Scheme
-	port, _ := strconv.ParseUint(x.Port(), 10, 16)
-	a.Port = uint16(port)
+	port, err := parsePort(x.Port())
+	if err != nil {
+		return err
+	}
+	a.Port = port
 	a.Path = x.Path
 	return nil
 }
