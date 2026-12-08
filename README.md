@@ -77,6 +77,8 @@ tasks:
 kit run  # Run the 'run' task and its dependencies
 ```
 
+To run a task when you give no task name, add `default: true` to one task. Then `kit` runs that task. Only one task can have `default: true`. If you give no task name and no task has `default: true`, kit stops with an error.
+
 ## Core Concepts
 
 ### Jobs vs Services
@@ -182,6 +184,24 @@ build:
   watch: src/  # Rebuild when files in src/ change
 ```
 
+#### Skip Tasks That Are Up to Date
+
+Use `targets` to skip a task when its output files are newer than its `watch` files.
+
+Use `status` to skip a task when a shell script exits with 0. Kit runs the script on the host with `sh -c`, in the task's working directory and environment. Kit runs it each time the task is queued (for example after a `watch` change). If `targets` is also set, kit skips the task only if the targets are also up to date. The output of the script goes to the task output.
+
+```yaml
+generate:
+  sh: protoc --go_out=. api.proto
+  status: test -f api.pb.go && grep -q v2 api.pb.go
+database:
+  image: postgres:14
+  ports: [5432:5432]
+  status: nc -z localhost 5432  # skip if a database is already up
+```
+
+A skipped task does not block its dependants, and kit does not restart it.
+
 #### Task Grouping
 
 Organize tasks visually in the UI:
@@ -249,6 +269,42 @@ Rules:
 - The hooks of the workflow run once, after all task hooks. `onSuccess` runs if the requested tasks completed and no task failed, `onFailure` runs if a task failed, and `onExit` runs last, always.
 - A Ctrl-C stops the hooks that run at that time. The hooks that start after it (for example, `onExit` of a run that the Ctrl-C stopped) run to the end, unless you press Ctrl-C again. kit waits for the hooks before it exits.
 - If a hook fails, kit logs the error. The result of the task and the exit code of kit do not change.
+
+#### Including Other Workflow Files
+
+Use `includes` to get tasks from other workflow files. The key is the namespace. Kit adds the prefix `<namespace>:` to each included task name.
+
+```yaml
+includes:
+  db: ./db/tasks.yaml          # a file
+  api: ./api                   # a directory: kit uses ./api/tasks.yaml
+  tools:
+    file: ../shared/tools.yaml
+    dir: .                     # working directory of the included tasks
+    optional: true             # no error if the file does not exist
+tasks:
+  up:
+    dependencies: [db:migrate, api:run]
+```
+
+```yaml
+# db/tasks.yaml
+tasks:
+  postgres:
+    image: postgres:16
+    ports: [5432]
+  migrate:
+    dependencies: [postgres, ":build"]  # db:postgres, and build in the root file
+    command: ./migrate.sh               # runs in ./db
+```
+
+- Paths in `includes` are relative to the file that has the `includes` field.
+- Included host and Kubernetes tasks run in the directory of the included file. Set `dir` to change this. (Taskfile runs them in the root directory.) Kit does not change `workingDir` of container tasks, because it is a path in the container.
+- In an included file, the names in `dependencies` and `lifecycle` (`onSuccess`, `onFailure` and `onExit`) refer to tasks in the same file. Start a name with `:` to refer to a task in the root file.
+- The `env` and `envfile` of an included file apply only to its tasks. Its `volumes` and `semaphores` are merged by name. Kit ignores its `port`, `terminationGracePeriodSeconds`, `lifecycle` and `default` tasks.
+- An included task without a `group` gets the namespace as its group.
+- Included files can include other files (`a:b:task`). Kit stops with an error if it finds a cycle or two tasks with the same name.
+- Run an included task with `kit db:migrate`. `kit -w` does not write the included tasks into the root file.
 
 ## Documentation
 

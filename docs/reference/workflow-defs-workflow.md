@@ -25,6 +25,7 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow
 | [semaphores](#semaphores)                                       | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-workflow-properties-semaphores.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/semaphores")                                       |
 | [env](#env)                                                     | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-envvars.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/env")                                                                     |
 | [envfile](#envfile)                                             | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-envfile.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/envfile")                                                                 |
+| [includes](#includes)                                           | `object`  | Optional | cannot be null | [Include](workflow-defs-include.md)                                                                                                                                                                     |
 
 ## port
 
@@ -151,3 +152,15 @@ A list of environment variables.
 ### envfile Type
 
 `string[]`
+
+## includes
+
+A map of other workflow files to include. The key is the namespace: the included tasks are named `<namespace>:<task>`.
+
+`includes`
+
+* is optional
+
+* Type: `object`, each value is an [Include](workflow-defs-include.md)
+
+* cannot be null

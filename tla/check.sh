@@ -22,4 +22,6 @@ check Fixed     "Model checking completed. No error has been found."
 check HookKilled "Invariant HookNotKilled is violated"
 check HookNoExitOnCancel "Invariant EveryExitRan is violated"
 check HooksFixed "Model checking completed. No error has been found."
+check PipeHang  "Temporal property JobEnds was violated"
+check PipeFixed "Model checking completed. No error has been found."
 exit $status

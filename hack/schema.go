@@ -26,6 +26,17 @@ func updateSchema() error {
 			}
 		}
 	}
+	// an include is a path (short form) or an object (long form)
+	if include, ok := s.Definitions["Include"]; ok {
+		object := *include
+		object.Title = ""
+		object.Description = ""
+		s.Definitions["Include"] = &jsonschema.Schema{
+			Title:       include.Title,
+			Description: include.Description,
+			OneOf:       []*jsonschema.Schema{{Type: "string"}, &object},
+		}
+	}
 	data, _ := json.MarshalIndent(s, "", "  ")
 	if err := os.WriteFile("schema/workflow.schema.json", data, 0o777); err != nil {
 		return fmt.Errorf("failed to write schema/workflow.schema.json: %w", err)

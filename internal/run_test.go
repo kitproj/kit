@@ -100,6 +100,32 @@ func TestRunSubgraph(t *testing.T) {
 		assert.EqualError(t, err, "failed tasks: [job]")
 	})
 
+	t.Run("Status check passes, so the job is skipped and its dependant runs", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"job":       {Command: []string{"false"}, Status: "true"},
+				"dependant": {Command: []string{"true"}, Dependencies: []string{"job"}},
+			},
+		}
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"dependant"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "status check passed")
+	})
+
+	t.Run("Status check fails, so the job runs", func(t *testing.T) {
+		ctx, cancel, logger, _ := setup(t)
+		defer cancel()
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"job": {Command: []string{"false"}, Status: "exit 1"},
+			},
+		}
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+		assert.EqualError(t, err, "failed tasks: [job]")
+	})
+
 	t.Run("Single running service", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()

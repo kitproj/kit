@@ -440,9 +440,18 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					}
 
 					// if the task can be skipped, lets exit early
-					if t.Skip() || slices.Contains(tasksToSkip, node.Name) {
+					if slices.Contains(tasksToSkip, node.Name) {
 						setNodeStatus(node, "skipped", "")
 						queueChildren()
+						return
+					}
+					if ok, reason := upToDate(ctx, t, types.Spec(*wf), out, logger); ok {
+						setNodeStatus(node, "skipped", reason)
+						queueChildren()
+						return
+					}
+					// a newer run or the shutdown cancelled this run while the status script ran
+					if ctx.Err() != nil {
 						return
 					}
 

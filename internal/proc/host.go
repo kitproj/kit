@@ -2,6 +2,7 @@ package proc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -39,6 +40,14 @@ func (h *host) Run(ctx context.Context, stdout, stderr io.Writer) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,
 	}
+	// stdout and stderr are not files, so os/exec copies them from a pipe, and
+	// Wait waits for EOF on that pipe. A child that the command leaves running
+	// (a daemon that a postinstall script starts, for example) holds the pipe
+	// open, and without WaitDelay, Wait does not return while the child runs
+	// (issue #48, tla/KitProcess.tla). WaitDelay closes the pipe that long
+	// after the command exits. Then Run returns, and its deferred cancel stops
+	// the process group.
+	cmd.WaitDelay = h.spec.GetTerminationGracePeriod()
 	// spec env takes precedence over the inherited environment (exec is last-wins)
 	cmd.Env = append(os.Environ(), environ...)
 	log := h.log
@@ -59,7 +68,13 @@ func (h *host) Run(ctx context.Context, stdout, stderr io.Writer) error {
 			log.Printf("failed to stop process: %v", err)
 		}
 	}()
-	return cmd.Wait()
+	err = cmd.Wait()
+	if errors.Is(err, exec.ErrWaitDelay) {
+		// the command exited with code 0, but a child held its output open
+		log.Printf("the process exited, but a child process kept its output open for %v; the output of the child is ignored", cmd.WaitDelay)
+		return nil
+	}
+	return err
 }
 
 func (h *host) stop(pid int) error {
