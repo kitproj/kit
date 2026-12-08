@@ -48,6 +48,9 @@ func (p *Port) Unstring(s string) error {
 		p.HostPort = p.ContainerPort
 		return err
 	case 2:
+		if err != nil {
+			return err
+		}
 		hostPort, err := strconv.ParseUint(parts[1], 10, 16)
 		p.HostPort = uint16(hostPort)
 		return err
