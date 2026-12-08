@@ -41,6 +41,7 @@ A task is a container or a command to run.
 | [semaphore](#semaphore)             | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-semaphore.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/semaphore")             |
 | [dependencies](#dependencies)       | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/dependencies")                            |
 | [targets](#targets)                 | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-strings.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/targets")                                 |
+| [status](#status)                   | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")                                  |
 | [restartPolicy](#restartpolicy)     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-restartpolicy.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/restartPolicy")     |
 | [stalledTimeout](#stalledtimeout)   | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-duration.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/stalledTimeout")                         |
 | [group](#group)                     | `string`  | Optional | cannot be null | [Untitled schema](workflow-defs-task-properties-group.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/group")                     |
@@ -461,6 +462,24 @@ A list of files this task will create. If these exist, and they're newer than th
 ### targets Type
 
 `string[]`
+
+## status
+
+A shell script that checks if the task is up to date. Kit runs it on the host with "sh -c", in the task's working directory and environment. If it exits with 0, the task is skipped. If targets are also set, the task is skipped only if the targets are also up to date.
+
+`status`
+
+* is optional
+
+* Type: `string` ([status](workflow-defs-task-properties-status.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-task-properties-status.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/status")
+
+### status Type
+
+`string` ([status](workflow-defs-task-properties-status.md))
 
 ## restartPolicy
 

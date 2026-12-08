@@ -297,6 +297,11 @@
           "title": "targets",
           "description": "A list of files this task will create. If these exist, and they're newer than the watched files, the task is skipped."
         },
+        "status": {
+          "type": "string",
+          "title": "status",
+          "description": "A shell script that checks if the task is up to date. Kit runs it on the host with \"sh -c\", in the task's working directory and environment. If it exits with 0, the task is skipped. If targets are also set, the task is skipped only if the targets are also up to date."
+        },
         "restartPolicy": {
           "type": "string",
           "title": "restartPolicy",
