@@ -16,7 +16,7 @@
 
 * [HostPath](./workflow-defs-hostpath.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/HostPath`
 
-* [Include](./workflow-defs-include.md "Include is another workflow file to include") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Include`
+* [Lifecycle](./workflow-defs-lifecycle.md "Lifecycle describes actions that the system should take in response to lifecycle events") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Lifecycle`
 
 * [Port](./workflow-defs-port.md "A port to expose") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Port`
 
@@ -28,11 +28,15 @@
 
 * [Tasks](./workflow-defs-tasks.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Tasks`
 
+* [Untitled object in Include](./workflow-defs-include-oneof-1.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Include/oneOf/1`
+
 * [Volume](./workflow-defs-volume.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Volume`
 
 * [VolumeMount](./workflow-defs-volumemount.md "VolumeMount describes a mounting of a Volume within a container") – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/VolumeMount`
 
 * [Workflow](./workflow-defs-workflow.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow`
+
+* [includes](./workflow-defs-workflow-properties-includes.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/includes`
 
 * [semaphores](./workflow-defs-workflow-properties-semaphores.md) – `https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/semaphores`
 

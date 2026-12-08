@@ -1,20 +1,20 @@
 # HostPath Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Volume/properties/hostPath
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/HostPath
 ```
 
-HostPath represents a pre-existing file or directory on the host machine that is directly exposed to the container.
+
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                      |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## hostPath Type
+## HostPath Type
 
 `object` ([HostPath](workflow-defs-hostpath.md))
 
-# hostPath Properties
+# HostPath Properties
 
 | Property      | Type     | Required | Nullable       | Defined by                                                                                                                                            |
 | :------------ | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,4 +1,4 @@
-# Untitled string in undefined Schema
+# Untitled string in EnvVars Schema
 
 ```txt
 https://github.com/kitproj/kit/internal/types/workflow#/$defs/EnvVars/patternProperties/.*

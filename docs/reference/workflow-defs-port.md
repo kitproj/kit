@@ -1,7 +1,7 @@
 # Port Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/ports/items
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Port
 ```
 
 A port to expose.
@@ -10,11 +10,11 @@ A port to expose.
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## items Type
+## Port Type
 
 `object` ([Port](workflow-defs-port.md))
 
-# items Properties
+# Port Properties
 
 | Property                        | Type      | Required | Nullable       | Defined by                                                                                                                                                      |
 | :------------------------------ | :-------- | :------- | :------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |

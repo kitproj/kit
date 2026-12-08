@@ -25,7 +25,8 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow
 | [semaphores](#semaphores)                                       | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-workflow-properties-semaphores.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/semaphores")                                       |
 | [env](#env)                                                     | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-envvars.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/env")                                                                     |
 | [envfile](#envfile)                                             | `array`   | Optional | cannot be null | [Untitled schema](workflow-defs-envfile.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/envfile")                                                                 |
-| [includes](#includes)                                           | `object`  | Optional | cannot be null | [Include](workflow-defs-include.md)                                                                                                                                                                     |
+| [lifecycle](#lifecycle)                                         | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/lifecycle")                                                             |
+| [includes](#includes)                                           | `object`  | Optional | cannot be null | [Untitled schema](workflow-defs-workflow-properties-includes.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/includes")                                           |
 
 ## port
 
@@ -71,7 +72,7 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow
 
 * is optional
 
-* Type: `object` ([Tasks](workflow-defs-tasks.md))
+* Type: `object` ([tasks](workflow-defs-tasks.md))
 
 * cannot be null
 
@@ -79,7 +80,7 @@ https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow
 
 ### tasks Type
 
-`object` ([Tasks](workflow-defs-tasks.md))
+`object` ([tasks](workflow-defs-tasks.md))
 
 ## volumes
 
@@ -125,7 +126,7 @@ A list of environment variables.
 
 * is optional
 
-* Type: `object` ([EnvVars](workflow-defs-envvars.md))
+* Type: `object` ([env](workflow-defs-envvars.md))
 
 * cannot be null
 
@@ -133,7 +134,7 @@ A list of environment variables.
 
 ### env Type
 
-`object` ([EnvVars](workflow-defs-envvars.md))
+`object` ([env](workflow-defs-envvars.md))
 
 ## envfile
 
@@ -153,14 +154,38 @@ A list of environment variables.
 
 `string[]`
 
+## lifecycle
+
+Lifecycle describes actions that the system should take in response to lifecycle events.
+
+`lifecycle`
+
+* is optional
+
+* Type: `object` ([lifecycle](workflow-defs-lifecycle.md))
+
+* cannot be null
+
+* defined in: [Untitled schema](workflow-defs-lifecycle.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/lifecycle")
+
+### lifecycle Type
+
+`object` ([lifecycle](workflow-defs-lifecycle.md))
+
 ## includes
 
-A map of other workflow files to include. The key is the namespace: the included tasks are named `<namespace>:<task>`.
+
 
 `includes`
 
 * is optional
 
-* Type: `object`, each value is an [Include](workflow-defs-include.md)
+* Type: `object` ([includes](workflow-defs-workflow-properties-includes.md))
 
 * cannot be null
+
+* defined in: [Untitled schema](workflow-defs-workflow-properties-includes.md "https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/includes")
+
+### includes Type
+
+`object` ([includes](workflow-defs-workflow-properties-includes.md))

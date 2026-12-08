@@ -1,4 +1,4 @@
-# Untitled integer in undefined Schema
+# Untitled integer in Workflow Schema
 
 ```txt
 https://github.com/kitproj/kit/internal/types/workflow#/$defs/Workflow/properties/semaphores/patternProperties/.*

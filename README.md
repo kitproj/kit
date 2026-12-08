@@ -26,6 +26,9 @@ With Kit, you can define and manage complex workflows in a single `tasks.yaml` f
 - **Multiple task types** - Run commands, containers, Kubernetes resources
 - **Auto-restart** - Automatically restart services on failure
 - **File watching** - Re-run tasks when files change
+- **Skip up-to-date tasks** - Skip a task when its `status` script exits with 0
+- **Lifecycle hooks** - Run a task on success, on failure, or on exit to clean up
+- **Includes** - Get tasks from other workflow files, each in its own namespace
 - **Port forwarding** - Forward ports from services to host
 - **Web UI** - Visualize your workflow and monitor task status
 

@@ -1,4 +1,4 @@
-# Untitled string in undefined Schema
+# Untitled string in Envfile Schema
 
 ```txt
 https://github.com/kitproj/kit/internal/types/workflow#/$defs/Envfile/items

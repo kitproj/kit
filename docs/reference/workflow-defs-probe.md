@@ -1,7 +1,7 @@
 # Probe Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/readinessProbe
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Probe
 ```
 
 A probe to check if the task is alive, it will be restarted if not.
@@ -10,11 +10,11 @@ A probe to check if the task is alive, it will be restarted if not.
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## readinessProbe Type
+## Probe Type
 
 `object` ([Probe](workflow-defs-probe.md))
 
-# readinessProbe Properties
+# Probe Properties
 
 | Property                                    | Type      | Required | Nullable       | Defined by                                                                                                                                                                    |
 | :------------------------------------------ | :-------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,13 +27,13 @@ A probe to check if the task is alive, it will be restarted if not.
 
 ## tcpSocket
 
-TCPSocketAction describes an action based on opening a socket
+The action to perform.
 
 `tcpSocket`
 
 * is optional
 
-* Type: `object` ([TCPSocketAction](workflow-defs-tcpsocketaction.md))
+* Type: `object` ([tcpSocket](workflow-defs-tcpsocketaction.md))
 
 * cannot be null
 
@@ -41,17 +41,17 @@ TCPSocketAction describes an action based on opening a socket
 
 ### tcpSocket Type
 
-`object` ([TCPSocketAction](workflow-defs-tcpsocketaction.md))
+`object` ([tcpSocket](workflow-defs-tcpsocketaction.md))
 
 ## httpGet
 
-HTTPGetAction describes an action based on HTTP Locks requests.
+The action to perform.
 
 `httpGet`
 
 * is optional
 
-* Type: `object` ([HTTPGetAction](workflow-defs-httpgetaction.md))
+* Type: `object` ([httpGet](workflow-defs-httpgetaction.md))
 
 * cannot be null
 
@@ -59,7 +59,7 @@ HTTPGetAction describes an action based on HTTP Locks requests.
 
 ### httpGet Type
 
-`object` ([HTTPGetAction](workflow-defs-httpgetaction.md))
+`object` ([httpGet](workflow-defs-httpgetaction.md))
 
 ## initialDelaySeconds
 

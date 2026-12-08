@@ -1,20 +1,20 @@
 # Duration Schema
 
 ```txt
-https://github.com/kitproj/kit/internal/types/workflow#/$defs/Task/properties/stalledTimeout
+https://github.com/kitproj/kit/internal/types/workflow#/$defs/Duration
 ```
 
-The timeout for the task to be considered stalled. If omitted, the task will be considered stalled after 30 seconds of no activity.
+
 
 | Abstract            | Extensible | Status         | Identifiable | Custom Properties | Additional Properties | Access Restrictions | Defined In                                                                      |
 | :------------------ | :--------- | :------------- | :----------- | :---------------- | :-------------------- | :------------------ | :------------------------------------------------------------------------------ |
 | Can be instantiated | No         | Unknown status | No           | Forbidden         | Forbidden             | none                | [workflow.schema.json\*](../../out/workflow.schema.json "open original schema") |
 
-## stalledTimeout Type
+## Duration Type
 
 `object` ([Duration](workflow-defs-duration.md))
 
-# stalledTimeout Properties
+# Duration Properties
 
 | Property              | Type     | Required | Nullable       | Defined by                                                                                                                                |
 | :-------------------- | :------- | :------- | :------------- | :---------------------------------------------------------------------------------------------------------------------------------------- |
