@@ -67,7 +67,7 @@ structure Volume where
   HostPath : HostPath := {}
   deriving Repr, DecidableEq, Inhabited
 
-/-- `func (p Port) GetHostPort() uint16` (port.go:76) -/
+/-- `func (p Port) GetHostPort() uint16` (port.go:73) -/
 def Port.GetHostPort (p : Port) : GoM UInt16 := do
   if p.HostPort = 0 then
     return p.ContainerPort

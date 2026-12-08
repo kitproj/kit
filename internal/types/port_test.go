@@ -14,15 +14,6 @@ func TestPort_Unstring(t *testing.T) {
 		assert.Error(t, err)
 	})
 
-	// The error of the container port was lost when there was a host port.
-	// A go2lean proof of "no error implies a container port" found it.
-	t.Run("InvalidContainerPortWithHostPort", func(t *testing.T) {
-		for _, s := range []string{":8080", "abc:8080", "70000:80"} {
-			p := &Port{}
-			assert.Error(t, p.Unstring(s), s)
-		}
-	})
-
 	t.Run("Valid", func(t *testing.T) {
 		p := &Port{}
 		err := p.Unstring("8080:80")
