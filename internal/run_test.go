@@ -593,6 +593,68 @@ sleep 30
 		assert.NoError(t, err)
 		assert.NotErrorIs(t, ctx.Err(), context.DeadlineExceeded, "the tasks blocked")
 	})
+
+	// The status change of the last requested task makes kit exit. That must
+	// not kill the hook of that task (see tla/README.md, "kit kills a task hook").
+	hookWorkflow := func(t *testing.T, command string) (*types.Workflow, string) {
+		marker := t.TempDir() + "/hook-ran"
+		hook := "sleep 0.5 && touch " + marker
+		return &types.Workflow{
+			Tasks: map[string]types.Task{
+				"job": {
+					Command:       []string{"sh", "-c", command},
+					RestartPolicy: "Never",
+					Lifecycle:     &types.Lifecycle{OnSuccess: "on-success", OnFailure: "on-failure"},
+				},
+				"on-success": {Sh: hook},
+				"on-failure": {Sh: hook},
+			},
+		}, marker
+	}
+
+	t.Run("onSuccess hook of the last task completes", func(t *testing.T) {
+		ctx, cancel, logger, _ := setup(t)
+		defer cancel()
+		wf, marker := hookWorkflow(t, "true")
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+		assert.NoError(t, err)
+		assert.FileExists(t, marker)
+	})
+
+	t.Run("onFailure hook of a failed task completes", func(t *testing.T) {
+		ctx, cancel, logger, _ := setup(t)
+		defer cancel()
+		wf, marker := hookWorkflow(t, "false")
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+		assert.EqualError(t, err, "failed tasks: [job]")
+		assert.FileExists(t, marker)
+	})
+
+	t.Run("Graph hooks", func(t *testing.T) {
+		for _, tc := range []struct {
+			command, want string
+		}{{"true", "graph-success"}, {"false", "graph-failure"}} {
+			t.Run(tc.want, func(t *testing.T) {
+				ctx, cancel, logger, _ := setup(t)
+				defer cancel()
+				dir := t.TempDir()
+				wf := &types.Workflow{
+					Lifecycle: &types.Lifecycle{OnSuccess: "graph-success", OnFailure: "graph-failure"},
+					Tasks: map[string]types.Task{
+						"job":           {Command: []string{tc.command}, RestartPolicy: "Never"},
+						"graph-success": {Sh: "touch " + dir + "/graph-success"},
+						"graph-failure": {Sh: "touch " + dir + "/graph-failure"},
+					},
+				}
+				_ = RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+				entries, err := os.ReadDir(dir)
+				assert.NoError(t, err)
+				if assert.Len(t, entries, 1, "exactly one graph hook runs") {
+					assert.Equal(t, tc.want, entries[0].Name())
+				}
+			})
+		}
+	})
 }
 
 func sleep(t *testing.T) {

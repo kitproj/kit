@@ -26,4 +26,14 @@ theorem Probe.GetFailureThreshold.correct : Probe.GetFailureThreshold.spec := by
   go_verify [Probe.GetFailureThreshold]
 go_spec Probe.GetFailureThreshold.correct
 
+theorem Lifecycle.GetOnSuccess.correct : Lifecycle.GetOnSuccess.spec := by
+  intro l
+  go_verify [Lifecycle.GetOnSuccess]
+go_spec Lifecycle.GetOnSuccess.correct
+
+theorem Lifecycle.GetOnFailure.correct : Lifecycle.GetOnFailure.spec := by
+  intro l
+  go_verify [Lifecycle.GetOnFailure]
+go_spec Lifecycle.GetOnFailure.correct
+
 end Verify.Types
