@@ -1,0 +1,3 @@
+# Memory index
+
+- [macOS TMPDIR and main tests](macos-tmpdir-main-tests.md) — 4 main_test.go tests fail under /var; use TMPDIR=/private/tmp/…
