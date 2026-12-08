@@ -57,7 +57,7 @@ tla/run.sh DoubleRun  # one config
 ```
 
 `tla/check.sh` runs all the configs and compares each result with the
-expected one: `Fixed` must find no error, and each bug config must still find
+expected one: `Fixed` and `HooksFixed` must find no error, and each bug config must still find
 its bug. The `TLA+` GitHub workflow runs it when `tla/` changes. If
 `TLA2TOOLS` names the jar and `java` is on the PATH, the scripts run TLC
 directly, not in a container.
@@ -132,6 +132,61 @@ holds in every config.
 
 The model has `FixDedupe` and `FixStall`. It does not have the earlier
 store of the cancel: that change only makes a superseded run stop sooner.
+
+## Lifecycle hooks (`KitHooks.tla`)
+
+`KitHooks.tla` is a smaller model of the lifecycle hooks (`onSuccess` and
+`onFailure` on a task and on the workflow). It has the same diamond, but
+each job can succeed or fail, with `restartPolicy: Never`. It leaves out
+`node.mu`, the stall timers and `statusEvents`, and starts each task at
+most once (the `FixDedupe` behaviour).
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `HookNotKilled` | invariant | Only an interrupt (SIGINT) stops a task hook. The exit of kit does not. |
+| `HookMatchesOutcome` | invariant | A task hook is the one for the outcome of its run. |
+| `ChildAfterParentHook` | invariant | A child starts only after the hook of the parent that queued it ended. |
+| `GraphHookLast` | invariant | The graph hook runs after all task goroutines (and their hooks) are done. |
+| `GraphHookCorrect` | invariant | At exit: `onFailure` ran if and only if a task failed; `onSuccess` ran only if the requested tasks succeeded, and always if there was no failure and no interrupt. |
+| `EveryHookRan` | invariant | Without an interrupt, each run that ended had its hook run to the end. |
+| deadlock | TLC check | `kit` never stops in a state from which it cannot exit. |
+
+| Config | Purpose | Result |
+|---|---|---|
+| `HookKilled.cfg` | The hook uses the context of the run (the first version of the hooks). | `HookNotKilled` violated, 845 distinct states |
+| `HooksFixed.cfg` | The hook has its own signal context (`FixHookCtx`), with interrupts. | no error, 20,778 distinct states, < 1 s |
+
+### 5. kit kills a task hook (`HookKilled`)
+
+A fails. `setNodeStatus(node, "failed", ...)` sends a poison pill, and then
+the goroutine starts the `onFailure` hook. The main loop receives the pill,
+finds a failed task with `restartPolicy: Never` and cancels the root
+context. The context of the hook is a child of it, so the hook is killed.
+The same occurs when the last requested task succeeds: the main loop sets
+`graphCompleted` and cancels, and the `onSuccess` hook of that task is
+killed. Thus the hook of the task that ends a session almost never runs to
+the end.
+
+The fix: `runLifecycleHook` runs each hook with a new
+`signal.NotifyContext`, as the graph hooks did, not with the context of the
+run. The main loop still waits for the goroutine (`wg.Wait`), so kit exits
+only after the hook. Tests: `TestRunSubgraph/onSuccess_hook_of_the_last_task_completes`
+and `TestRunSubgraph/onFailure_hook_of_a_failed_task_completes`.
+
+### 6. A child does not wait for the hooks of all its parents
+
+TLC also found that C can start while the `onSuccess` hook of B still runs:
+A ended its hook and queued C after B succeeded. Each task queues its
+children only after its own hook, so `ChildAfterParentHook` says only that
+the parent that queued the child ended its hook. A hook is for side effects
+such as a notification, so this behaviour is permitted.
+
+### The hook choice in Lean
+
+`hook.ForTask` and `hook.ForGraph` (`internal/verified/hook`) choose the
+hook name. Lean proves their contracts (`lean/Verify/Proofs/Hook.lean`),
+and `ForGraph` in the model is the same function. `Lifecycle.GetOnSuccess`
+and `GetOnFailure` have contracts for a nil `Lifecycle`.
 
 ## Next steps
 

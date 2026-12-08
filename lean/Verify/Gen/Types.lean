@@ -28,6 +28,12 @@ structure HTTPGetAction where
   Path : GoString := default
   deriving Repr, DecidableEq, Inhabited
 
+/-- `type Lifecycle struct` -/
+structure Lifecycle where
+  OnSuccess : GoString := default
+  OnFailure : GoString := default
+  deriving Repr, DecidableEq, Inhabited
+
 /-- `type Metadata struct` -/
 structure Metadata where
   Name : GoString := default
@@ -66,6 +72,28 @@ structure Volume where
   Name : GoString := default
   HostPath : HostPath := {}
   deriving Repr, DecidableEq, Inhabited
+
+/-- `func (l *Lifecycle) GetOnSuccess() string` (lifecycle.go:15) -/
+def Lifecycle.GetOnSuccess (l : (Option Lifecycle)) : GoM GoString := do
+  if l.isNone then
+    return (default : GoString)
+  return (← Ptr.get l).OnSuccess
+
+/-- The contract of `GetOnSuccess`. -/
+abbrev Lifecycle.GetOnSuccess.spec : Prop :=
+  ∀ (l : (Option Lifecycle)),
+    ⦃ True ⦄ Lifecycle.GetOnSuccess l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnSuccess))) ⦄
+
+/-- `func (l *Lifecycle) GetOnFailure() string` (lifecycle.go:26) -/
+def Lifecycle.GetOnFailure (l : (Option Lifecycle)) : GoM GoString := do
+  if l.isNone then
+    return (default : GoString)
+  return (← Ptr.get l).OnFailure
+
+/-- The contract of `GetOnFailure`. -/
+abbrev Lifecycle.GetOnFailure.spec : Prop :=
+  ∀ (l : (Option Lifecycle)),
+    ⦃ True ⦄ Lifecycle.GetOnFailure l ⦃ fun result => ((l = none) → (result = (default : GoString))) ∧ ((l ≠ none) → (result = ((l.getD default).OnFailure))) ⦄
 
 /-- `func (p Port) GetHostPort() uint16` (port.go:73) -/
 def Port.GetHostPort (p : Port) : GoM UInt16 := do

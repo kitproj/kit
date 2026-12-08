@@ -18,6 +18,7 @@ import (
 	"github.com/kitproj/kit/internal/proc"
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/util"
+	"github.com/kitproj/kit/internal/verified/hook"
 	"github.com/pkg/browser"
 	"k8s.io/utils/strings/slices"
 )
@@ -261,19 +262,13 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				logger.Printf("\033[%d;%dm[%s] (%s) %s\033[0m\n", faint, color, node.Name, phase, node.getMessage())
 			}
 
+			// all task goroutines (and so all task hooks) are done, see tla/KitHooks.tla
+			runLifecycleHook(hook.ForGraph(len(failures) > 0, graphCompleted, wf.Lifecycle.GetOnSuccess(), wf.Lifecycle.GetOnFailure()), wf, os.Stdout, logger)
+
 			if len(failures) > 0 {
-				hookCtx, hookStop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-				runLifecycleHook(hookCtx, wf.Lifecycle.GetOnFailure(), wf, os.Stdout, logger)
-				hookStop()
 				setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 				ringTerminalBell()
 				return fmt.Errorf("failed tasks: %v", failures)
-			}
-
-			if graphCompleted {
-				hookCtx, hookStop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-				runLifecycleHook(hookCtx, wf.Lifecycle.GetOnSuccess(), wf, os.Stdout, logger)
-				hookStop()
 			}
 			return nil
 		case event := <-events:
@@ -556,15 +551,21 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 					if err != nil {
 						setNodeStatus(node, "failed", fmt.Sprint(err))
-						runLifecycleHook(ctx, t.GetOnFailure(), wf, out, logger)
+					} else {
+						setNodeStatus(node, "succeeded", "")
+					}
+					// setNodeStatus sent a poison pill, so the main loop can cancel ctx
+					// now (the last requested task is done, or a task failed). The hook
+					// does not use ctx, so that this does not kill it; see tla/KitHooks.tla.
+					runLifecycleHook(hook.ForTask(err != nil, t.GetOnSuccess(), t.GetOnFailure()), wf, out, logger)
+
+					if err != nil {
 						if t.GetRestartPolicy() != "Never" {
 							restart()
 						}
 						return
 					}
 
-					setNodeStatus(node, "succeeded", "")
-					runLifecycleHook(ctx, t.GetOnSuccess(), wf, out, logger)
 					if t.GetRestartPolicy() == "Always" {
 						restart()
 					}
@@ -581,10 +582,15 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 // runLifecycleHook runs the named task as a lifecycle hook, logging any errors.
 // It is a best-effort operation: if the hook task fails, the error is logged
 // but does not affect the triggering task's outcome.
-func runLifecycleHook(ctx context.Context, taskName string, wf *types.Workflow, out io.Writer, logger *log.Logger) {
+//
+// The hook does not use the context of the run or of kit: kit cancels these
+// when it exits, and that must not kill a hook. Only a signal stops a hook.
+func runLifecycleHook(taskName string, wf *types.Workflow, out io.Writer, logger *log.Logger) {
 	if taskName == "" {
 		return
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
 	t, ok := wf.Tasks[taskName]
 	if !ok {
 		logger.Printf("lifecycle hook: task %q not found", taskName)

@@ -9,6 +9,9 @@ type Lifecycle struct {
 }
 
 // GetOnSuccess returns the OnSuccess task name, or empty string if the Lifecycle is nil.
+//
+//lean:ensures l == nil ==> result == ""
+//lean:ensures l != nil ==> result == l.OnSuccess
 func (l *Lifecycle) GetOnSuccess() string {
 	if l == nil {
 		return ""
@@ -17,6 +20,9 @@ func (l *Lifecycle) GetOnSuccess() string {
 }
 
 // GetOnFailure returns the OnFailure task name, or empty string if the Lifecycle is nil.
+//
+//lean:ensures l == nil ==> result == ""
+//lean:ensures l != nil ==> result == l.OnFailure
 func (l *Lifecycle) GetOnFailure() string {
 	if l == nil {
 		return ""

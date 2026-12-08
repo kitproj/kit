@@ -19,4 +19,6 @@ check DoubleRun "Invariant NoDoubleRun is violated"
 check StallHang "Deadlock reached"
 check NoUIHang  "Deadlock reached"
 check Fixed     "Model checking completed. No error has been found."
+check HookKilled "Invariant HookNotKilled is violated"
+check HooksFixed "Model checking completed. No error has been found."
 exit $status
