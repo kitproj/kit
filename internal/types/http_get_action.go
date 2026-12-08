@@ -41,7 +41,9 @@ func (a HTTPGetAction) GetProto() string {
 }
 
 func (a HTTPGetAction) GetURL() string {
-	return fmt.Sprintf("%s://localhost:%v%s", a.GetProto(), a.GetPort(), a.Path)
+	// url.URL adds the "/" between the host and a path that does not start with one.
+	u := url.URL{Scheme: a.GetProto(), Host: fmt.Sprintf("localhost:%v", a.GetPort()), Path: a.Path}
+	return u.String()
 }
 
 func (a HTTPGetAction) GetPort() uint16 {
