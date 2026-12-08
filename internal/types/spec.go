@@ -20,6 +20,8 @@ type Spec struct {
 	Envfile Envfile `json:"envfile,omitempty"`
 	// Lifecycle describes actions that the system should take in response to graph-level lifecycle events.
 	Lifecycle *Lifecycle `json:"lifecycle,omitempty"`
+	// Includes is a map of other workflow files to include. The key is the namespace: the included tasks are named "<namespace>:<task>".
+	Includes map[string]Include `json:"includes,omitempty"`
 }
 
 func (s *Spec) GetTerminationGracePeriod() time.Duration {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log"
+	"strings"
 
 	"github.com/kitproj/kit/internal/types"
 )
@@ -14,6 +15,8 @@ type Interface interface {
 }
 
 func New(name string, t types.Task, log *log.Logger, spec types.Spec) Interface {
+	// included tasks have names such as "db:postgres", but Docker and Kubernetes names do not allow ":"
+	name = strings.ReplaceAll(name, ":", ".")
 	if t.Image != "" {
 		return &container{
 			name: name,

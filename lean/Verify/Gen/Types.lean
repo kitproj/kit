@@ -28,6 +28,13 @@ structure HTTPGetAction where
   Path : GoString := default
   deriving Repr, DecidableEq, Inhabited
 
+/-- `type Include struct` -/
+structure Include where
+  File : GoString := default
+  Dir : GoString := default
+  Optional : Bool := false
+  deriving Repr, DecidableEq, Inhabited
+
 /-- `type Lifecycle struct` -/
 structure Lifecycle where
   OnSuccess : GoString := default

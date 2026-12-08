@@ -72,6 +72,39 @@
       ],
       "title": "HostPath"
     },
+    "Include": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "properties": {
+            "file": {
+              "type": "string",
+              "title": "file",
+              "description": "The path to the workflow file, or to a directory that contains tasks.yaml. Relative to the directory of the file that includes it."
+            },
+            "dir": {
+              "type": "string",
+              "title": "dir",
+              "description": "The working directory for the included tasks. Relative to the directory of the file that includes it. Defaults to the directory of the included file."
+            },
+            "optional": {
+              "type": "boolean",
+              "title": "optional",
+              "description": "If true, a missing file is not an error."
+            }
+          },
+          "additionalProperties": false,
+          "type": "object",
+          "required": [
+            "file"
+          ]
+        }
+      ],
+      "title": "Include",
+      "description": "Include is another workflow file to include."
+    },
     "Lifecycle": {
       "properties": {
         "onSuccess": {
@@ -426,6 +459,15 @@
         "lifecycle": {
           "$ref": "#/$defs/Lifecycle",
           "title": "lifecycle"
+        },
+        "includes": {
+          "patternProperties": {
+            ".*": {
+              "$ref": "#/$defs/Include"
+            }
+          },
+          "type": "object",
+          "title": "includes"
         }
       },
       "additionalProperties": false,
