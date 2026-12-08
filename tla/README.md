@@ -57,7 +57,7 @@ tla/run.sh DoubleRun  # one config
 ```
 
 `tla/check.sh` runs all the configs and compares each result with the
-expected one: `Fixed` and `HooksFixed` must find no error, and each bug config must still find
+expected one: `Fixed`, `HooksFixed` and `PipeFixed` must find no error, and each bug config must still find
 its bug. The `TLA+` GitHub workflow runs it when `tla/` changes. If
 `TLA2TOOLS` names the jar and `java` is on the PATH, the scripts run TLC
 directly, not in a container.
@@ -187,6 +187,63 @@ such as a notification, so this behaviour is permitted.
 hook name. Lean proves their contracts (`lean/Verify/Proofs/Hook.lean`),
 and `ForGraph` in the model is the same function. `Lifecycle.GetOnSuccess`
 and `GetOnFailure` have contracts for a nil `Lifecycle`.
+
+## The output pipe of a process (`KitProcess.tla`)
+
+`KitProcess.tla` is a model of one run of a host job (`internal/proc/host.go`),
+for [issue #48](https://github.com/kitproj/kit/issues/48): `yarn install`
+sometimes runs for ever in kit, but ends in 30 s in a terminal.
+
+kit gives a process an `io.Writer` for its output, not a file. Thus `os/exec`
+makes a pipe and a goroutine copies the output from it. `cmd.Wait` returns
+only when the process exited and the copy read EOF. The pipe gives EOF only
+when all the processes that hold its write end closed it. If the command
+starts a child that does not exit (for example, a build server that a
+`postinstall` script starts), the child holds the pipe, `Wait` does not
+return, and the job stays `running` with its last line of output. `host.stop`
+stops the process group only after `Run` returns, so kit does not stop the
+child. In a terminal, the shell waits only for `yarn`, so it ends.
+
+The model has the leader (`yarn`), a child that can run for ever and can
+leave the process group (`setsid`), the pipe, the copy goroutine, `Wait`,
+Ctrl+C and `host.stop`. The leader exits in the end; the child and the person
+do not have to do anything.
+
+| Name | Kind | Meaning |
+|---|---|---|
+| `NoLostOutput` | invariant | When `Wait` returns (no Ctrl+C), kit has all the output of the leader. |
+| `JobEnds` | temporal | The job ends when its command ends. |
+| `NoLeakInGroup` | temporal | In the end, no child of the job runs in its process group. |
+| deadlock | TLC check | |
+
+| Config | Purpose | Result |
+|---|---|---|
+| `PipeHang.cfg` | The code without `cmd.WaitDelay`. | `JobEnds` violated, 272 distinct states |
+| `PipeFixed.cfg` | `cmd.WaitDelay` (`FixWaitDelay`). | no error, 386 distinct states, < 1 s |
+
+### 7. A child of a job holds its output open (`PipeHang`)
+
+The leader starts a child that stays in the pipe. The leader exits. The copy
+goroutine reads the output of the child, but never EOF, so `Wait` does not
+return. TLC shows a worse case too: if the child left the process group,
+Ctrl+C does not end the job either, because `host.stop` signals only the
+group.
+
+The fix: `host.Run` sets `cmd.WaitDelay` to the termination grace period
+(3 s by default). That long after the leader exits (or after Ctrl+C),
+`os/exec` closes the pipe, `Wait` returns, and the deferred cancel of `Run`
+stops the process group. If the leader exited with code 0, `Run` ignores
+`exec.ErrWaitDelay`. The model has no time, so the timer fires only when no
+output of the leader is in the pipe: this is the assumption that the grace
+period is longer than the time to copy that output. Output that the child
+writes after the delay is lost, as in a terminal that closed.
+
+Tests: `TestHost_Run_childKeepsOutputOpen` (`JobEnds` and `NoLeakInGroup`)
+and `TestHost_Run_allOutput` (`NoLostOutput`).
+
+The model does not have the writer of kit: the copy goroutine is fair. A
+write that blocks in kit (for example on a full channel) also blocks the
+copy, and then the pipe, and then the process.
 
 ## Next steps
 
