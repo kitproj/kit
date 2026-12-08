@@ -83,6 +83,11 @@
           "type": "string",
           "title": "onFailure",
           "description": "OnFailure is the name of the task to run after the task/graph fails."
+        },
+        "onExit": {
+          "type": "string",
+          "title": "onExit",
+          "description": "OnExit is the name of the task to run after the task/graph ends, whatever the result: it succeeded, failed or was cancelled (for example, by Ctrl-C).\nIt runs after OnSuccess or OnFailure. Use it to clean up."
         }
       },
       "additionalProperties": false,

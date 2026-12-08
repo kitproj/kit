@@ -36,4 +36,9 @@ theorem Lifecycle.GetOnFailure.correct : Lifecycle.GetOnFailure.spec := by
   go_verify [Lifecycle.GetOnFailure]
 go_spec Lifecycle.GetOnFailure.correct
 
+theorem Lifecycle.GetOnExit.correct : Lifecycle.GetOnExit.spec := by
+  intro l
+  go_verify [Lifecycle.GetOnExit]
+go_spec Lifecycle.GetOnExit.correct
+
 end Verify.Types

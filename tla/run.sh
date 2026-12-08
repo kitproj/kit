@@ -4,7 +4,7 @@
 # run TLC directly. Otherwise run it in a Java container, with the jar in
 # ~/.cache/tla-tools (see README.md).
 cd "$(dirname "$0")" || exit 1
-for c in ${@:-DoubleRun StallHang NoUIHang Fixed HookKilled HooksFixed}; do
+for c in ${@:-DoubleRun StallHang NoUIHang Fixed HookKilled HookNoExitOnCancel HooksFixed}; do
   # The Hook* configs are for KitHooks.tla; the others for KitScheduler.tla.
   case $c in
     Hook*) spec=KitHooks ;;

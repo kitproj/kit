@@ -202,6 +202,54 @@ tasks:
     group: frontend
 ```
 
+#### Lifecycle Hooks and Clean-up
+
+A hook is the name of a task that kit runs when a task, or the workflow, ends:
+
+- `onSuccess` runs when the run succeeds.
+- `onFailure` runs when the run fails.
+- `onExit` runs when the run ends, whatever the result: it succeeded, it failed, or kit stopped it (Ctrl-C, SIGTERM, kit exits, or a restart). It runs after `onSuccess` or `onFailure`. Use it to clean up, as you use `defer` in Taskfile.
+
+```yaml
+tasks:
+  db:
+    image: postgres
+    ports: [5432]
+    lifecycle:
+      onExit: db-down       # also runs when you press Ctrl-C
+  db-down:
+    sh: docker volume rm -f db-data
+  test:
+    command: go test ./...
+    dependencies: [db]
+    lifecycle:
+      onFailure: notify
+      onExit: tidy
+  notify:
+    sh: echo "$KIT_TASK failed with exit code $KIT_EXIT_CODE"
+  tidy:
+    sh: rm -rf tmp/
+  report:
+    sh: echo "kit ended: $KIT_PHASE"
+lifecycle:                  # hooks of the workflow
+  onExit: report            # runs once, when kit exits
+```
+
+A hook gets these environment variables:
+
+| Name | Value |
+|---|---|
+| `KIT_TASK` | The name of the task that ended. Empty for a hook of the workflow. |
+| `KIT_PHASE` | `succeeded`, `failed` or `cancelled`. |
+| `KIT_EXIT_CODE` | `0` if the run succeeded, or the exit code of a host process that failed. Empty if kit does not know it (for example, a container, or a run that kit stopped). |
+
+Rules:
+
+- A task hook runs once for each run of the task. If the task restarts, the next run starts only after the hooks of the last run end.
+- The hooks of the workflow run once, after all task hooks. `onSuccess` runs if the requested tasks completed and no task failed, `onFailure` runs if a task failed, and `onExit` runs last, always.
+- A Ctrl-C stops the hooks that run at that time. The hooks that start after it (for example, `onExit` of a run that the Ctrl-C stopped) run to the end, unless you press Ctrl-C again. kit waits for the hooks before it exits.
+- If a hook fails, kit logs the error. The result of the task and the exit code of kit do not change.
+
 ## Documentation
 
 - [Examples](docs/examples) - Practical examples (MySQL, Kafka, etc.)

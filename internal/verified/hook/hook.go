@@ -31,3 +31,21 @@ func ForGraph(failed, completed bool, onSuccess, onFailure string) string {
 	}
 	return ""
 }
+
+// GraphPhase returns the phase of the workflow that kit gives to the graph
+// hooks in KIT_PHASE. A failure has priority, as in ForGraph. If no task
+// failed and the requested tasks did not complete (for example, an
+// interrupt), the phase is "cancelled".
+//
+//lean:ensures failed ==> result == "failed"
+//lean:ensures (!failed && completed) ==> result == "succeeded"
+//lean:ensures (!failed && !completed) ==> result == "cancelled"
+func GraphPhase(failed, completed bool) string {
+	if failed {
+		return "failed"
+	}
+	if completed {
+		return "succeeded"
+	}
+	return "cancelled"
+}

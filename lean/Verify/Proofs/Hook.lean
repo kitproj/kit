@@ -20,4 +20,9 @@ theorem ForGraph.correct : ForGraph.spec := by
   go_verify [ForGraph]
 go_spec ForGraph.correct
 
+theorem GraphPhase.correct : GraphPhase.spec := by
+  intro failed completed
+  go_verify [GraphPhase]
+go_spec GraphPhase.correct
+
 end Verify.Hook

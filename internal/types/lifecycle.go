@@ -6,6 +6,9 @@ type Lifecycle struct {
 	OnSuccess string `json:"onSuccess,omitempty"`
 	// OnFailure is the name of the task to run after the task/graph fails.
 	OnFailure string `json:"onFailure,omitempty"`
+	// OnExit is the name of the task to run after the task/graph ends, whatever the result: it succeeded, failed or was cancelled (for example, by Ctrl-C).
+	// It runs after OnSuccess or OnFailure. Use it to clean up.
+	OnExit string `json:"onExit,omitempty"`
 }
 
 // GetOnSuccess returns the OnSuccess task name, or empty string if the Lifecycle is nil.
@@ -28,4 +31,15 @@ func (l *Lifecycle) GetOnFailure() string {
 		return ""
 	}
 	return l.OnFailure
+}
+
+// GetOnExit returns the OnExit task name, or empty string if the Lifecycle is nil.
+//
+//lean:ensures l == nil ==> result == ""
+//lean:ensures l != nil ==> result == l.OnExit
+func (l *Lifecycle) GetOnExit() string {
+	if l == nil {
+		return ""
+	}
+	return l.OnExit
 }

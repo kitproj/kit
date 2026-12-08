@@ -228,3 +228,8 @@ func (t *Task) GetOnSuccess() string {
 func (t *Task) GetOnFailure() string {
 	return t.Lifecycle.GetOnFailure()
 }
+
+// GetOnExit returns the name of the task to run when a run of this task ends, whatever the result, or empty string if none.
+func (t *Task) GetOnExit() string {
+	return t.Lifecycle.GetOnExit()
+}
