@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 	"strings"
 	"sync"
@@ -561,6 +562,76 @@ sleep 30
 		// The ready message should appear exactly once
 		count := strings.Count(buffer.String(), "🔵 all requested tasks are running:")
 		assert.Equal(t, 1, count)
+	})
+
+	t.Run("Running list prints the host port of a container-port-only service", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		l, err := net.Listen("tcp", "localhost:0")
+		assert.NoError(t, err)
+		defer l.Close()
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				_ = c.Close()
+			}
+		}()
+		port := uint16(l.Addr().(*net.TCPAddr).Port)
+
+		// ports: N gives a container port and no host port
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"web": {
+					Command:        []string{"sleep", "30"},
+					Ports:          types.Ports{{ContainerPort: port}},
+					ReadinessProbe: &types.Probe{TCPSocket: &types.TCPSocketAction{Port: port}, InitialDelaySeconds: 1, PeriodSeconds: 1},
+				},
+			},
+		}
+		wg := &sync.WaitGroup{}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"web"}, nil)
+			assert.NoError(t, err)
+		}()
+
+		time.Sleep(3 * time.Second)
+		cancel()
+		wg.Wait()
+
+		assert.Contains(t, buffer.String(), fmt.Sprintf(" - web: http://localhost:%d\n", port))
+		assert.NotContains(t, buffer.String(), "http://localhost:0")
+	})
+
+	t.Run("Lower-case service type is a service", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"svc":   {Command: []string{"sleep", "30"}, Type: "service"},
+				"child": {Command: []string{"echo", "child ran"}, Dependencies: []string{"svc"}},
+			},
+		}
+		wg := &sync.WaitGroup{}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, nil)
+			assert.NoError(t, err)
+		}()
+
+		time.Sleep(time.Second)
+		cancel()
+		wg.Wait()
+
+		assert.Contains(t, buffer.String(), "child ran")
+		assert.NotContains(t, buffer.String(), "[svc] (running)  job running")
 	})
 
 	t.Run("Ready message printed again after service restarts", func(t *testing.T) {

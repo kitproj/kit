@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -28,6 +30,9 @@ func (p *Strings) UnmarshalJSON(data []byte) error {
 	r := csv.NewReader(bytes.NewBufferString(s))
 	r.Comma = ' '
 	x, err := r.Read()
+	if errors.Is(err, io.EOF) {
+		return fmt.Errorf("empty string: give at least one value, or omit the field")
+	}
 	if err != nil {
 		return fmt.Errorf("failed to read string (use double-quotes, not single-quotes): %w", err)
 	}

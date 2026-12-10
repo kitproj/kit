@@ -330,7 +330,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						for _, node := range subgraph.Nodes {
 							if p := node.getPhase(); (p == "running" || p == "stalled") && node.Task.Ports != nil {
 								for _, port := range node.Task.Ports {
-									logger.Printf(" - %s: http://localhost:%d\n", node.Name, port.HostPort)
+									logger.Printf(" - %s: http://localhost:%d\n", node.Name, port.GetHostPort())
 								}
 							}
 						}

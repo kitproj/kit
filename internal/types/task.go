@@ -34,7 +34,7 @@ func (t *Task) Validate() error {
 
 // A task is a container or a command to run.
 type Task struct {
-	// Type is the type of the task: "service" or "job". If omitted, if there are ports, it's a service, otherwise it's a job.
+	// Type is the type of the task: "service" or "job" (case-insensitive). If omitted, if there are ports, it's a service, otherwise it's a job.
 	// This is only needed when you have service that does not listen on ports.
 	// Services are running in the background.
 	Type TaskType `json:"type,omitempty"`
@@ -205,7 +205,7 @@ func (t *Task) Skip() bool {
 
 func (t *Task) GetType() TaskType {
 	if t.Type != "" {
-		return t.Type
+		return t.Type.normalize()
 	}
 	if len(t.Ports) > 0 || t.LivenessProbe != nil || t.ReadinessProbe != nil {
 		return TaskTypeService

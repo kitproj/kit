@@ -20,6 +20,11 @@ func TestStrings(t *testing.T) {
 			assert.NoError(t, err)
 			assert.Len(t, s, 2)
 		})
+		t.Run("Empty", func(t *testing.T) {
+			s := Strings{}
+			err := s.UnmarshalJSON([]byte(`""`))
+			assert.EqualError(t, err, "empty string: give at least one value, or omit the field")
+		})
 		t.Run("DoubleQuotes", func(t *testing.T) {
 			s := Strings{}
 			err := s.UnmarshalJSON([]byte(`"a \"b\""`))

@@ -37,6 +37,12 @@ func updateSchema() error {
 			OneOf:       []*jsonschema.Schema{{Type: "string"}, &object},
 		}
 	}
+	// Kit reads the task type case-insensitively; list the lower-case and capitalised spellings
+	if task, ok := s.Definitions["Task"]; ok {
+		if value, ok := task.Properties.Get("type"); ok {
+			value.(*jsonschema.Schema).Enum = []interface{}{"service", "job", "Service", "Job"}
+		}
+	}
 	data, _ := json.MarshalIndent(s, "", "  ")
 	if err := os.WriteFile("schema/workflow.schema.json", data, 0o777); err != nil {
 		return fmt.Errorf("failed to write schema/workflow.schema.json: %w", err)

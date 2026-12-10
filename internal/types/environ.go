@@ -11,7 +11,7 @@ func Environ(spec Spec, task Task) ([]string, error) {
 	}
 	taskEnviron, err := task.Environ()
 	if err != nil {
-		return nil, fmt.Errorf("error getting spec environ: %w", err)
+		return nil, fmt.Errorf("error getting task environ: %w", err)
 	}
 
 	return append(specEnviron, taskEnviron...), nil

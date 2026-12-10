@@ -219,8 +219,14 @@
       "properties": {
         "type": {
           "type": "string",
+          "enum": [
+            "service",
+            "job",
+            "Service",
+            "Job"
+          ],
           "title": "type",
-          "description": "Type is the type of the task: \"service\" or \"job\". If omitted, if there are ports, it's a service, otherwise it's a job.\nThis is only needed when you have service that does not listen on ports.\nServices are running in the background."
+          "description": "Type is the type of the task: \"service\" or \"job\" (case-insensitive). If omitted, if there are ports, it's a service, otherwise it's a job.\nThis is only needed when you have service that does not listen on ports.\nServices are running in the background."
         },
         "log": {
           "type": "string",
