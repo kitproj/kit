@@ -1,6 +1,10 @@
 package types
 
-import "encoding/json"
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+)
 
 // A list of ports to expose.
 type Ports []Port
@@ -18,6 +22,10 @@ func (p Ports) Swap(i, j int) {
 }
 
 func (p *Ports) UnmarshalJSON(data []byte) error {
+	// "ports:" with no value is no ports
+	if bytes.Equal(data, []byte("null")) {
+		return nil
+	}
 	if data[0] == '[' {
 		var x []Port
 		if err := json.Unmarshal(data, &x); err != nil {
@@ -30,6 +38,9 @@ func (p *Ports) UnmarshalJSON(data []byte) error {
 	}
 	var i int
 	if err := json.Unmarshal(data, &i); err == nil {
+		if i < 1 || i > 65535 {
+			return fmt.Errorf("invalid port %d: must be between 1 and 65535", i)
+		}
 		*p = append(*p, Port{ContainerPort: uint16(i)})
 		return nil
 	}

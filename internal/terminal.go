@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/kitproj/kit/internal/types"
 	"golang.org/x/term"
 )
 
@@ -53,7 +54,7 @@ func workflowTitle(name string, nodes map[string]*TaskNode) string {
 		case "failed":
 			failures = append(failures, node.Name)
 		case "running", "stalled":
-			if node.Task.GetType() == "Service" {
+			if node.Task.GetType() == types.TaskTypeService {
 				running++
 				complete++
 			}

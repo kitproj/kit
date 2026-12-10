@@ -3,6 +3,7 @@ package types
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/url"
 	"strconv"
 	"time"
@@ -43,7 +44,7 @@ func (p *Probe) UnmarshalJSON(data []byte) error {
 		p.PeriodSeconds = x.PeriodSeconds
 		p.SuccessThreshold = x.SuccessThreshold
 		p.FailureThreshold = x.FailureThreshold
-		return nil
+		return p.validate()
 	}
 	var s string
 	if err := json.Unmarshal(data, &s); err != nil {
@@ -69,6 +70,23 @@ func (p *Probe) Unstring(s string) error {
 	if err != nil {
 		return err
 	}
+	q := u.Query()
+	successThreshold, err := parseThreshold(q, "successThreshold")
+	if err != nil {
+		return err
+	}
+	failureThreshold, err := parseThreshold(q, "failureThreshold")
+	if err != nil {
+		return err
+	}
+	period, err := parseSeconds(q, "period", time.Second)
+	if err != nil {
+		return err
+	}
+	initialDelay, err := parseSeconds(q, "initialDelay", 0)
+	if err != nil {
+		return err
+	}
 	if u.Scheme == "tcp" {
 		p.TCPSocket = &TCPSocketAction{Port: port}
 	} else {
@@ -78,17 +96,62 @@ func (p *Probe) Unstring(s string) error {
 			Path:   u.Path,
 		}
 	}
+	p.SuccessThreshold = successThreshold
+	p.FailureThreshold = failureThreshold
+	p.PeriodSeconds = period
+	p.InitialDelaySeconds = initialDelay
+	return nil
+}
 
-	q := u.Query()
-	successThreshold, _ := strconv.ParseInt(q.Get("successThreshold"), 10, 32)
-	p.SuccessThreshold = int32(successThreshold)
-	failureThreshold, _ := strconv.ParseInt(q.Get("failureThreshold"), 10, 32)
-	p.FailureThreshold = int32(failureThreshold)
-	period, _ := time.ParseDuration(q.Get("period"))
-	p.PeriodSeconds = int32(period.Seconds())
-	initialDelay, _ := time.ParseDuration(q.Get("initialDelay"))
-	p.InitialDelaySeconds = int32(initialDelay.Seconds())
-	return err
+// validate checks the probe's numbers. Zero means the default, so only negative values are rejected.
+func (p Probe) validate() error {
+	for _, f := range []struct {
+		name  string
+		value int32
+	}{
+		{"initialDelaySeconds", p.InitialDelaySeconds},
+		{"periodSeconds", p.PeriodSeconds},
+		{"successThreshold", p.SuccessThreshold},
+		{"failureThreshold", p.FailureThreshold},
+	} {
+		if f.value < 0 {
+			return fmt.Errorf("invalid %s %d: must not be negative", f.name, f.value)
+		}
+	}
+	return nil
+}
+
+// parseThreshold parses a threshold in a probe URL. A missing threshold is 0, the default.
+func parseThreshold(q url.Values, name string) (int32, error) {
+	s := q.Get(name)
+	if s == "" {
+		return 0, nil
+	}
+	i, err := strconv.ParseInt(s, 10, 32)
+	if err != nil || i < 1 {
+		return 0, fmt.Errorf("invalid %s %q: must be a whole number between 1 and %d", name, s, math.MaxInt32)
+	}
+	return int32(i), nil
+}
+
+// parseSeconds parses a duration in a probe URL, and rounds it up to whole seconds.
+// A missing duration is 0, the default. A duration below min, or too long for int32 seconds, is an error.
+func parseSeconds(q url.Values, name string, min time.Duration) (int32, error) {
+	s := q.Get(name)
+	if s == "" {
+		return 0, nil
+	}
+	d, err := time.ParseDuration(s)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s %q: %w", name, s, err)
+	}
+	if d < min {
+		return 0, fmt.Errorf("invalid %s %q: must be at least %v", name, s, min)
+	}
+	if d > math.MaxInt32*time.Second {
+		return 0, fmt.Errorf("invalid %s %q: must be at most %v", name, s, math.MaxInt32*time.Second)
+	}
+	return int32((d + time.Second - 1) / time.Second), nil
 }
 
 // parsePort parses the port of a URL. An empty port is 0, the default port.
@@ -138,8 +201,9 @@ func (p Probe) GetInitialDelay() time.Duration {
 	return time.Duration(p.InitialDelaySeconds) * time.Second
 }
 
+// GetPeriod returns the period, which is at least one second, so a probe loop never spins.
 func (p Probe) GetPeriod() time.Duration {
-	if p.PeriodSeconds == 0 {
+	if p.PeriodSeconds <= 0 {
 		return 5 * time.Second
 	}
 	return time.Duration(p.PeriodSeconds) * time.Second

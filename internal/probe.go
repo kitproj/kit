@@ -14,7 +14,11 @@ import (
 func probeLoop(ctx context.Context, probe types.Probe, callback func(ok bool, err error)) {
 
 	initialDelay := probe.GetInitialDelay()
+	// GetPeriod is at least one second, so the loop never spins.
 	period := probe.GetPeriod()
+	// A threshold below 1 would never be reached, so treat it as 1.
+	successThreshold := max(1, probe.GetSuccessThreshold())
+	failureThreshold := max(1, probe.GetFailureThreshold())
 	time.Sleep(initialDelay)
 	successes, failures := 0, 0
 	for {
@@ -50,9 +54,9 @@ func probeLoop(ctx context.Context, probe types.Probe, callback func(ok bool, er
 				failures++
 			}
 
-			if successes == probe.GetSuccessThreshold() {
+			if successes == successThreshold {
 				callback(true, nil)
-			} else if failures == probe.GetFailureThreshold() {
+			} else if failures == failureThreshold {
 				callback(false, err)
 			}
 			time.Sleep(period)
