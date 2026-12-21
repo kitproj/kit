@@ -238,6 +238,8 @@ func (w *Workflow) mergeResources(child *Workflow, dir string) error {
 }
 
 // joinPath joins dir and path, unless path is absolute.
+//
+//lean:may_panic
 func joinPath(dir, path string) string {
 	if filepath.IsAbs(path) {
 		return path
@@ -245,6 +247,7 @@ func joinPath(dir, path string) string {
 	return filepath.Join(dir, path)
 }
 
+//lean:may_panic
 func joinPaths(dir string, paths Strings) Strings {
 	var out Strings
 	for _, p := range paths {

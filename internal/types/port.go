@@ -35,10 +35,12 @@ func (p *Port) UnmarshalJSON(data []byte) error {
 	return p.Unstring(x)
 }
 
+//lean:may_panic
 func (p Port) MarshalJSON() ([]byte, error) {
 	return json.Marshal(p.String())
 }
 
+//lean:may_panic
 func (p *Port) Unstring(s string) error {
 	parts := strings.Split(s, ":")
 	containerPort, err := strconv.ParseUint(parts[0], 10, 16)

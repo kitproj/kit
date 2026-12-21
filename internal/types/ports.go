@@ -13,10 +13,14 @@ func (p Ports) Len() int {
 	return len(p)
 }
 
+//lean:requires 0 <= i && i < len(p) && 0 <= j && j < len(p)
+//lean:ensures result == (p[i].HostPort < p[j].HostPort)
 func (p Ports) Less(i, j int) bool {
 	return p[i].HostPort < p[j].HostPort
 }
 
+//lean:requires 0 <= i && i < len(p) && 0 <= j && j < len(p)
+//lean:ensures p[i] == old(p)[j] && p[j] == old(p)[i]
 func (p Ports) Swap(i, j int) {
 	p[i], p[j] = p[j], p[i]
 }
@@ -67,8 +71,10 @@ func (p Ports) MarshalJSON() ([]byte, error) {
 	return json.Marshal(x)
 }
 
+//lean:ensures result != nil && len(result) <= len(p)
 func (p Ports) Map() map[uint16]uint16 {
 	m := map[uint16]uint16{}
+	//lean:invariant m != nil && len(m) <= iterations()
 	for _, port := range p {
 		m[port.ContainerPort] = port.GetHostPort()
 	}

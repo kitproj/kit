@@ -21,6 +21,7 @@ import (
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/util"
 	"github.com/kitproj/kit/internal/verified/hook"
+	"github.com/kitproj/kit/internal/verified/shutdown"
 	"github.com/pkg/browser"
 	"k8s.io/utils/strings/slices"
 )
@@ -230,19 +231,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 			// keep draining events so task/watcher goroutines blocked on a full
 			// channel can reach wg.Done() instead of deadlocking shutdown
-			drained := make(chan struct{})
-			go func() {
-				for {
-					select {
-					case <-drained:
-						return
-					case <-events:
-					case <-statusEvents:
-					}
-				}
-			}()
-			wg.Wait()
-			close(drained)
+			shutdown.Wait(wg, events, statusEvents)
 
 			// if any task failed, we will return an error
 			var failures []string

@@ -1,0 +1,34 @@
+name = "kit"
+defaultTargets = ["Verify"]
+
+[leanOptions]
+autoImplicit = false
+# Std.WP, vcgen and the loop invariant syntax are experimental in Lean 4.36.
+experimental.vcgen = true
+experimental.intrinsic = true
+
+[[require]]
+name = "go2lean"
+git = "https://github.com/kitproj/go2lean"
+rev = "v0.33.0"
+subDir = "lean"
+
+# The Lean files of each package are next to its Go files:
+# <dir>/<pkg>_gen.lean (made by go2lean gen) and <dir>/<pkg>_proofs.lean.
+[[lean_lib]]
+name = "Verify"
+srcDir = "."
+# go2lean gen adds the Lean modules of each package that it translates. (They
+# are roots, not globs: Lake 4.36 cannot read a glob with a name in «».)
+roots = [
+  "internal.types.types_gen",
+  "internal.types.types_proofs",
+  "internal.verified.envvar.envvar_gen",
+  "internal.verified.envvar.envvar_proofs",
+  "internal.verified.hook.hook_gen",
+  "internal.verified.hook.hook_proofs",
+  "internal.verified.phase.phase_gen",
+  "internal.verified.phase.phase_proofs",
+  "internal.verified.shutdown.shutdown_gen",
+  "internal.verified.shutdown.shutdown_proofs",
+]
