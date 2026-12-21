@@ -264,7 +264,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				logger.Printf("\033[%d;%dm[%s] (%s) %s\033[0m\n", faint, color, node.Name, phase, node.getMessage())
 			}
 
-			// all task goroutines (and so all task hooks) are done, see tla/KitHooks.tla
+			// all task goroutines (and so all task hooks) are done
 			graphEnv := hookEnv("", hook.GraphPhase(len(failures) > 0, graphCompleted), nil)
 			runLifecycleHook(hook.ForGraph(len(failures) > 0, graphCompleted, wf.Lifecycle.GetOnSuccess(), wf.Lifecycle.GetOnFailure()), graphEnv, wf, os.Stdout, logger)
 			// onExit runs last, whatever the result, also after an interrupt
@@ -575,7 +575,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					}
 					// setNodeStatus sent a poison pill, so the main loop can cancel ctx
 					// now (the last requested task is done, or a task failed). The hook
-					// does not use ctx, so that this does not kill it; see tla/KitHooks.tla.
+					// does not use ctx, so that this does not kill it.
 					runLifecycleHook(hook.ForTask(err != nil, t.GetOnSuccess(), t.GetOnFailure()), env, wf, out, logger)
 					runLifecycleHook(t.GetOnExit(), env, wf, out, logger)
 
