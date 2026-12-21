@@ -20,6 +20,7 @@ import (
 	"github.com/kitproj/kit/internal/proc"
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/util"
+	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/kitproj/kit/internal/verified/hook"
 	"github.com/kitproj/kit/internal/verified/shutdown"
 	"github.com/pkg/browser"
@@ -220,8 +221,8 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 	allRunning := false
 	graphCompleted := false
 
-	// the parent gens of the last run of each task, see dispatches.fresh
-	lastRuns := dispatches{}
+	// Parent generations at the last dispatch of each task, in DAG order.
+	lastRuns := map[string][]int{}
 
 	for {
 		select {
@@ -333,18 +334,23 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 			// the event is the name of the task to run
 			case string, childEvent:
 				var taskName string
-				if name, ok := x.(childEvent); ok {
-					taskName = string(name)
+				child, fromParent := x.(childEvent)
+				if fromParent {
+					taskName = string(child)
 				} else {
 					taskName = x.(string)
 				}
 
 				// we will only execute this task, if its parents are "succeeded" or "skipped" or ("running" and the task is a service)
 				blocked := false
-				for _, parentName := range subgraph.Parents[taskName] {
+				parents := subgraph.Parents[taskName]
+				parentGens := make([]int, len(parents))
+				for i, parentName := range parents {
 					parent := subgraph.Nodes[parentName]
-					if parent.blocked() {
-						logger.Printf("task %q is blocked by %q (%s): %s\n", taskName, parentName, parent.getPhase(), parent.getMessage())
+					parentPhase, gen, parentBlocked := parent.parentStatus()
+					parentGens[i] = gen
+					if parentBlocked {
+						logger.Printf("task %q is blocked by %q (%s): %s\n", taskName, parentName, parentPhase, parent.getMessage())
 						blocked = true
 					}
 				}
@@ -353,15 +359,12 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					continue
 				}
 
-				parentGens := map[string]int{}
-				for _, parentName := range subgraph.Parents[taskName] {
-					parentGens[parentName] = subgraph.Nodes[parentName].getGen()
-				}
-				if _, ok := x.(childEvent); ok && !lastRuns.fresh(taskName, parentGens) {
+				last, dispatched := lastRuns[taskName]
+				if fromParent && !dispatch.Fresh(last, parentGens, dispatched) {
 					// another parent queued this task for the same parent runs
 					continue
 				}
-				lastRuns.record(taskName, parentGens)
+				lastRuns[taskName] = parentGens
 
 				// we might already be pending, waiting, starting or running this task, so we don't want to start it again
 				node := subgraph.Nodes[taskName]
@@ -406,19 +409,21 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 					logger := log.New(out, "", 0)
 
-					setNodeStatus := func(node *TaskNode, phase string, message string) {
-						node.setStatus(phase, message)
+					updateNodeStatus := func(node *TaskNode, phase, message string, releasesChildren bool) {
+						node.setStatus(phase, message, releasesChildren)
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
 						setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 						logger.Println(message)
 						sendStatus(node)
 						events <- poisonPill
 					}
+					setNodeStatus := func(node *TaskNode, phase, message string) {
+						updateNodeStatus(node, phase, message, false)
+					}
 
 					setNodeStatus(node, "waiting", "")
 
 					queueChildren := func() {
-						node.nextGen()
 						for _, child := range subgraph.Children[node.Name] {
 							// only queue tasks in the subgraph
 							if _, ok := subgraph.Nodes[child]; ok {
@@ -430,12 +435,12 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 					// if the task can be skipped, lets exit early
 					if slices.Contains(tasksToSkip, node.Name) {
-						setNodeStatus(node, "skipped", "")
+						updateNodeStatus(node, "skipped", "", true)
 						queueChildren()
 						return
 					}
 					if ok, reason := upToDate(ctx, t, types.Spec(*wf), out, logger); ok {
-						setNodeStatus(node, "skipped", reason)
+						updateNodeStatus(node, "skipped", reason, true)
 						queueChildren()
 						return
 					}
@@ -479,7 +484,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					if probe := t.GetReadinessProbe(); probe != nil {
 						readyFunc := func(ready bool, err error) {
 							if ready {
-								setNodeStatus(node, "running", "readiness probe succeeded")
+								updateNodeStatus(node, "running", "readiness probe succeeded", true)
 								queueChildren()
 							} else {
 								setNodeStatus(node, "failed", fmt.Sprintf("readiness probe failed: %v", err))
@@ -493,7 +498,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						if t.Ports != nil {
 							setNodeStatus(node, "starting", "service starting")
 						} else {
-							setNodeStatus(node, "running", "no ports to expose")
+							updateNodeStatus(node, "running", "no ports to expose", true)
 							queueChildren()
 						}
 					} else {
@@ -560,7 +565,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						setNodeStatus(node, "failed", fmt.Sprint(err))
 						env = hookEnv(taskName, "failed", err)
 					} else {
-						setNodeStatus(node, "succeeded", "")
+						updateNodeStatus(node, "succeeded", "", true)
 					}
 					// setNodeStatus sent a poison pill, so the main loop can cancel ctx
 					// now (the last requested task is done, or a task failed). The hook

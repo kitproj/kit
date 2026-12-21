@@ -40,10 +40,15 @@ type TaskNode struct {
 	status sync.RWMutex
 }
 
-func (n *TaskNode) setStatus(phase, message string) {
+func (n *TaskNode) setStatus(phase, message string, releasesChildren bool) {
 	n.status.Lock()
 	n.Phase = phase
 	n.Message = message
+	// Publish readiness and its generation together. Another parent's queued
+	// event can use this snapshot before this parent sends its own event.
+	if releasesChildren {
+		n.gen++
+	}
 	n.status.Unlock()
 }
 
@@ -78,17 +83,10 @@ func (n *TaskNode) unstall() (string, bool) {
 	return n.Phase, true
 }
 
-// nextGen records that the node lets its children start.
-func (n *TaskNode) nextGen() {
-	n.status.Lock()
-	n.gen++
-	n.status.Unlock()
-}
-
-func (n *TaskNode) getGen() int {
+func (n *TaskNode) parentStatus() (phaseName string, generation int, blocked bool) {
 	n.status.RLock()
 	defer n.status.RUnlock()
-	return n.gen
+	return n.Phase, n.gen, phase.Blocked(n.Phase, n.Task.GetType() == types.TaskTypeJob)
 }
 
 func (n *TaskNode) getPhase() string {
@@ -123,9 +121,4 @@ func (n *TaskNode) MarshalJSON() ([]byte, error) {
 	n.status.RLock()
 	defer n.status.RUnlock()
 	return json.Marshal((*alias)(n))
-}
-
-func (n *TaskNode) blocked() bool {
-	// the rule is formally verified with go2lean
-	return phase.Blocked(n.getPhase(), n.Task.GetType() == types.TaskTypeJob)
 }
