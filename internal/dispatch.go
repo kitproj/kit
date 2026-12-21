@@ -12,7 +12,7 @@ type dispatches map[string]map[string]int
 // fresh tells if a child event for task must start a run: the task did not
 // run yet, or a parent let it start again after the last run. Each parent
 // that succeeds queues the child, so without this check a task with two
-// parents can run twice (see tla/README.md).
+// parents can run twice.
 func (d dispatches) fresh(task string, parentGens map[string]int) bool {
 	seen, ok := d[task]
 	if !ok {

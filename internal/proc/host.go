@@ -44,9 +44,8 @@ func (h *host) Run(ctx context.Context, stdout, stderr io.Writer) error {
 	// Wait waits for EOF on that pipe. A child that the command leaves running
 	// (a daemon that a postinstall script starts, for example) holds the pipe
 	// open, and without WaitDelay, Wait does not return while the child runs
-	// (issue #48, tla/KitProcess.tla). WaitDelay closes the pipe that long
-	// after the command exits. Then Run returns, and its deferred cancel stops
-	// the process group.
+	// (issue #48). WaitDelay closes the pipe that long after the command
+	// exits. Then Run returns, and its deferred cancel stops the process group.
 	cmd.WaitDelay = h.spec.GetTerminationGracePeriod()
 	// spec env takes precedence over the inherited environment (exec is last-wins)
 	cmd.Env = append(os.Environ(), environ...)

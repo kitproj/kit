@@ -673,8 +673,7 @@ sleep 30
 	})
 
 	// Without the UI (port 0), nothing reads the status channel. More status
-	// changes than its capacity must not block the tasks (see tla/README.md,
-	// "With -p 0, every task blocks").
+	// changes than its capacity must not block the tasks.
 	t.Run("Many status changes without UI do not block", func(t *testing.T) {
 		_, _, logger, _ := setup(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -692,7 +691,7 @@ sleep 30
 	})
 
 	// The status change of the last requested task makes kit exit. That must
-	// not kill the hook of that task (see tla/README.md, "kit kills a task hook").
+	// not kill the hook of that task.
 	hookWorkflow := func(t *testing.T, command string) (*types.Workflow, string) {
 		marker := t.TempDir() + "/hook-ran"
 		hook := "sleep 0.5 && touch " + marker

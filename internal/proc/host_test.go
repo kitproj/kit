@@ -37,9 +37,9 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
-// Issue #48 and tla/KitProcess.tla (PipeHang): a child that the command
-// leaves running holds the write end of the output pipe. Without
-// cmd.WaitDelay, Run waits for EOF on the pipe for as long as the child runs.
+// Issue #48: a child that the command leaves running holds the write end of
+// the output pipe. Without cmd.WaitDelay, Run waits for EOF on the pipe for as
+// long as the child runs.
 func TestHost_Run_childKeepsOutputOpen(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	grace := int32(1)
