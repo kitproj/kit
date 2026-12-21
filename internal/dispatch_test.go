@@ -3,21 +3,39 @@ package internal
 import (
 	"testing"
 
+	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/stretchr/testify/assert"
 )
 
-func Test_dispatches_fresh(t *testing.T) {
-	d := dispatches{}
-
+func TestDispatchFresh(t *testing.T) {
 	// the event from a: a and b succeeded, c did not run yet
-	assert.True(t, d.fresh("c", map[string]int{"a": 1, "b": 1}))
-	d.record("c", map[string]int{"a": 1, "b": 1})
+	first := []int{1, 1}
+	assert.True(t, dispatch.Fresh(nil, first, false))
 
 	// the event from b comes after c started: c must not run again
-	assert.False(t, d.fresh("c", map[string]int{"a": 1, "b": 1}))
+	assert.False(t, dispatch.Fresh(first, []int{1, 1}, true))
 
 	// a runs again (a watched file changed) and succeeds: c runs again
-	assert.True(t, d.fresh("c", map[string]int{"a": 2, "b": 1}))
+	assert.True(t, dispatch.Fresh(first, []int{2, 1}, true))
+}
+
+func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
+	node := TaskNode{Phase: "running"}
+	before, generation, blocked := node.parentStatus()
+	assert.Equal(t, "running", before)
+	assert.Zero(t, generation)
+	assert.True(t, blocked)
+
+	node.setStatus("succeeded", "", true)
+	completed, generation, blocked := node.parentStatus()
+	assert.Equal(t, "succeeded", completed)
+	assert.Equal(t, 1, generation)
+	assert.False(t, blocked)
+
+	node.setStatus("waiting", "", false)
+	_, generation, blocked = node.parentStatus()
+	assert.Equal(t, 1, generation)
+	assert.True(t, blocked)
 }
 
 func Test_taskNode_markStalled(t *testing.T) {

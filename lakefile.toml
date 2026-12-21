@@ -23,6 +23,8 @@ srcDir = "."
 roots = [
   "internal.types.types_gen",
   "internal.types.types_proofs",
+  "internal.verified.dispatch.dispatch_gen",
+  "internal.verified.dispatch.dispatch_proofs",
   "internal.verified.envvar.envvar_gen",
   "internal.verified.envvar.envvar_proofs",
   "internal.verified.hook.hook_gen",
