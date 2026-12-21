@@ -41,6 +41,8 @@ func (p *Strings) UnmarshalJSON(data []byte) error {
 	}
 	return nil
 }
+
+//lean:may_panic
 func (p Strings) String() string {
 	return strings.Join(p, " ")
 }

@@ -53,10 +53,12 @@ func (p *Probe) UnmarshalJSON(data []byte) error {
 	return p.Unstring(s)
 }
 
+//lean:may_panic
 func (p Probe) MarshalJSON() ([]byte, error) {
 	return json.Marshal(p.String())
 }
 
+//lean:may_panic
 func (p Probe) String() string {
 	return p.URL().String()
 }
@@ -167,6 +169,7 @@ func parsePort(s string) (uint16, error) {
 	return uint16(port), nil
 }
 
+//lean:may_panic
 func (p Probe) URL() *url.URL {
 	var u *url.URL
 	switch {
@@ -202,6 +205,8 @@ func (p Probe) GetInitialDelay() time.Duration {
 }
 
 // GetPeriod returns the period, which is at least one second, so a probe loop never spins.
+//
+//lean:ensures result >= time.Second
 func (p Probe) GetPeriod() time.Duration {
 	if p.PeriodSeconds <= 0 {
 		return 5 * time.Second

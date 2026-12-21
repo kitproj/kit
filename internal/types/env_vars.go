@@ -32,6 +32,8 @@ func (v *EnvVars) UnmarshalJSON(data []byte) error {
 }
 
 // Environ returns a list of environment variables. If an environment variable is defined in both the task and the host, the host value is used.
+//
+//lean:may_panic
 func (v EnvVars) Environ() ([]string, error) {
 	var environ []string
 	for k, v := range v {

@@ -13,10 +13,12 @@ type EnvVar struct {
 	Value string `json:"value"`
 }
 
+//lean:may_panic
 func (v EnvVar) String() (string, error) {
 	return fmt.Sprintf("%s=%s", v.Name, v.Value), nil
 }
 
+//lean:requires v != nil
 func (v *EnvVar) Unstring(s string) error {
 	// split at the first '=' (the index is formally verified with go2lean)
 	i := envvar.IndexEq(s)
@@ -48,6 +50,7 @@ func (v *EnvVar) UnmarshalJSON(data []byte) error {
 	return v.Unstring(s)
 }
 
+//lean:may_panic
 func (v EnvVar) MarshalJSON() ([]byte, error) {
 	s, err := v.String()
 	if err != nil {

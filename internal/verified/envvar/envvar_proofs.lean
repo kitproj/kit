@@ -4,11 +4,11 @@ Proofs of the contracts in Envvar.
 go2lean made this file. `go2lean gen` adds a proof for each new
 function; it does not change the proofs that are here.
 -/
-import Verify.Gen.Envvar
+import internal.verified.envvar.envvar_gen
 
 open Go2Lean Std.WP
 
-namespace Verify.Envvar
+namespace internal.verified.envvar
 
 /-- The code compares a byte with `'='` (a `UInt8` equality); the contract says `.toNat = 61`.
 This links the two so that `simp` and `grind` can use both. -/
@@ -32,4 +32,4 @@ theorem IndexEq.correct : IndexEq.spec := by
     · exact hj j ⟨hj'.1, by omega⟩)
 go_spec IndexEq.correct
 
-end Verify.Envvar
+end internal.verified.envvar
