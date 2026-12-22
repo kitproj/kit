@@ -20,19 +20,19 @@ func TestDispatchFresh(t *testing.T) {
 }
 
 func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
-	node := TaskNode{Phase: "running"}
+	node := TaskNode{Status: dispatch.Status{Phase: "running"}}
 	before, generation, blocked := node.parentStatus()
 	assert.Equal(t, "running", before)
 	assert.Zero(t, generation)
 	assert.True(t, blocked)
 
-	node.setStatus("succeeded", "", true)
+	node.Status.Update("succeeded", "", true)
 	completed, generation, blocked := node.parentStatus()
 	assert.Equal(t, "succeeded", completed)
 	assert.Equal(t, 1, generation)
 	assert.False(t, blocked)
 
-	node.setStatus("waiting", "", false)
+	node.Status.Update("waiting", "", false)
 	_, generation, blocked = node.parentStatus()
 	assert.Equal(t, 1, generation)
 	assert.True(t, blocked)
@@ -40,7 +40,7 @@ func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
 
 func Test_taskNode_markStalled(t *testing.T) {
 	t.Run("running", func(t *testing.T) {
-		n := &TaskNode{Phase: "running"}
+		n := &TaskNode{Status: dispatch.Status{Phase: "running"}}
 		_, ok := n.markStalled(0)
 		assert.True(t, ok)
 		assert.Equal(t, "stalled", n.getPhase())
@@ -49,7 +49,7 @@ func Test_taskNode_markStalled(t *testing.T) {
 		assert.Equal(t, "running", phase)
 	})
 	t.Run("starting", func(t *testing.T) {
-		n := &TaskNode{Phase: "starting"}
+		n := &TaskNode{Status: dispatch.Status{Phase: "starting"}}
 		_, ok := n.markStalled(0)
 		assert.True(t, ok)
 		phase, _ := n.unstall()
@@ -59,7 +59,7 @@ func Test_taskNode_markStalled(t *testing.T) {
 	// timer read "running", the job set "succeeded", and then the timer set
 	// "stalled": the children stayed blocked and kit did not exit.
 	t.Run("succeeded", func(t *testing.T) {
-		n := &TaskNode{Phase: "succeeded"}
+		n := &TaskNode{Status: dispatch.Status{Phase: "succeeded"}}
 		_, ok := n.markStalled(0)
 		assert.False(t, ok)
 		assert.Equal(t, "succeeded", n.getPhase())

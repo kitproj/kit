@@ -85,7 +85,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 			Name:    name,
 			logFile: logFile,
 			Task:    task,
-			Phase:   "pending",
+			Status:  dispatch.Status{Phase: "pending"},
 			cancel:  func() {},
 			mu:      &sync.Mutex{}})
 		for _, parent := range dag.Parents[name] {
@@ -410,7 +410,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					logger := log.New(out, "", 0)
 
 					updateNodeStatus := func(node *TaskNode, phase, message string, releasesChildren bool) {
-						node.setStatus(phase, message, releasesChildren)
+						node.Status.Update(phase, message, releasesChildren)
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
 						setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 						logger.Println(message)

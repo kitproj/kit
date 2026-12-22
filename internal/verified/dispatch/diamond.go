@@ -1,17 +1,15 @@
 package dispatch
 
-import "sync"
-
 // diamond models the two parent completions of a shared child, with one
-// successful run per parent. The scheduler reads each parent's readiness
-// and generation under one lock. Parent notifications can arrive in either
-// order, including after the dispatcher has already seen both completions.
+// successful run per parent. It uses the same Status update and snapshot
+// methods, with their RWMutex, as the scheduler. Parent notifications can
+// arrive in either order, including after both completions are visible.
 //
 //lean:system
 //lean:always starts <= 1
 func diamond() {
 	events := make(chan int, 2)
-	var left, right parent
+	var left, right Status
 	go finish(&left, events)
 	go finish(&right, events)
 
@@ -19,9 +17,9 @@ func diamond() {
 	previous := []int{0, 0}
 	for range 2 {
 		<-events
-		leftReady, leftGen := snapshot(&left)
-		rightReady, rightGen := snapshot(&right)
-		if leftReady && rightReady {
+		leftPhase, leftGen := left.Snapshot()
+		rightPhase, rightGen := right.Snapshot()
+		if leftPhase == "succeeded" && rightPhase == "succeeded" {
 			current := []int{leftGen, rightGen}
 			fresh := Fresh(previous, current, starts != 0)
 			if fresh {
@@ -35,22 +33,7 @@ func diamond() {
 	}
 }
 
-type parent struct {
-	mu    sync.Mutex
-	ready bool
-	gen   int
-}
-
-func finish(p *parent, events chan<- int) {
-	p.mu.Lock()
-	p.gen++
-	p.ready = true
-	p.mu.Unlock()
+func finish(p *Status, events chan<- int) {
+	p.Update("succeeded", "", true)
 	events <- 1
-}
-
-func snapshot(p *parent) (bool, int) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.ready, p.gen
 }
