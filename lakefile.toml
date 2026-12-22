@@ -10,7 +10,7 @@ experimental.intrinsic = true
 [[require]]
 name = "go2lean"
 git = "https://github.com/kitproj/go2lean"
-rev = "v0.33.0"
+rev = "752b743e8826dd25910684401c175641fa1e0ec7"
 subDir = "lean"
 
 # The Lean files of each package are next to its Go files:

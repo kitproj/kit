@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kitproj/kit/internal/types"
+	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/kitproj/kit/internal/verified/phase"
 )
 
@@ -16,7 +17,7 @@ type TaskNode struct {
 	Task types.Task `json:"task"`
 	// logFile is the log file path
 	logFile string
-	// Phase represents the current execution state of the task:
+	// The possible phases are:
 	// - "pending": Task is registered but waiting for dependencies to complete
 	// - "waiting": Task's dependencies are satisfied and is ready to execute
 	// - "starting": Task is initializing but not yet fully running
@@ -26,38 +27,19 @@ type TaskNode struct {
 	// - "failed": Task completed with errors
 	// - "cancelled": Task was manually stopped
 	// - "skipped": Task was intentionally not executed
-	Phase string `json:"phase"`
-	// the message for the task phase, e.g. "exit code 1'
-	Message string `json:"message,omitempty"`
-	// cancel function
+	dispatch.Status
+	// cancel is guarded by Status.Mutex.
 	cancel func()
 	// mu serializes execution so two instances of a task don't run at once
 	mu *sync.Mutex
-	// gen counts the times this node let its children start
-	gen int
-	// status guards the Phase, Message, gen and cancel fields, which are
-	// written by task/timer goroutines and read by the main loop and the server
-	status sync.RWMutex
-}
-
-func (n *TaskNode) setStatus(phase, message string, releasesChildren bool) {
-	n.status.Lock()
-	n.Phase = phase
-	n.Message = message
-	// Publish readiness and its generation together. Another parent's queued
-	// event can use this snapshot before this parent sends its own event.
-	if releasesChildren {
-		n.gen++
-	}
-	n.status.Unlock()
 }
 
 // markStalled sets the phase to "stalled" if the task is starting or
 // running. It reads and writes the phase in one step, so it cannot overwrite
 // a phase that the task goroutine set after a separate read.
 func (n *TaskNode) markStalled(timeout time.Duration) (string, bool) {
-	n.status.Lock()
-	defer n.status.Unlock()
+	n.Status.Mutex.Lock()
+	defer n.Status.Mutex.Unlock()
 	if n.Phase != "starting" && n.Phase != "running" {
 		return "", false
 	}
@@ -69,8 +51,8 @@ func (n *TaskNode) markStalled(timeout time.Duration) (string, bool) {
 
 // unstall restores the phase from before markStalled, in one step.
 func (n *TaskNode) unstall() (string, bool) {
-	n.status.Lock()
-	defer n.status.Unlock()
+	n.Status.Mutex.Lock()
+	defer n.Status.Mutex.Unlock()
 	if n.Phase != "stalled" {
 		return "", false
 	}
@@ -84,33 +66,31 @@ func (n *TaskNode) unstall() (string, bool) {
 }
 
 func (n *TaskNode) parentStatus() (phaseName string, generation int, blocked bool) {
-	n.status.RLock()
-	defer n.status.RUnlock()
-	return n.Phase, n.gen, phase.Blocked(n.Phase, n.Task.GetType() == types.TaskTypeJob)
+	phaseName, generation = n.Status.Snapshot()
+	return phaseName, generation, phase.Blocked(phaseName, n.Task.GetType() == types.TaskTypeJob)
 }
 
 func (n *TaskNode) getPhase() string {
-	n.status.RLock()
-	defer n.status.RUnlock()
-	return n.Phase
+	phaseName, _ := n.Status.Snapshot()
+	return phaseName
 }
 
 func (n *TaskNode) getMessage() string {
-	n.status.RLock()
-	defer n.status.RUnlock()
+	n.Status.Mutex.RLock()
+	defer n.Status.Mutex.RUnlock()
 	return n.Message
 }
 
 func (n *TaskNode) setCancel(cancel func()) {
-	n.status.Lock()
+	n.Status.Mutex.Lock()
 	n.cancel = cancel
-	n.status.Unlock()
+	n.Status.Mutex.Unlock()
 }
 
 func (n *TaskNode) doCancel() {
-	n.status.RLock()
+	n.Status.Mutex.RLock()
 	cancel := n.cancel
-	n.status.RUnlock()
+	n.Status.Mutex.RUnlock()
 	cancel()
 }
 
@@ -118,7 +98,7 @@ func (n *TaskNode) doCancel() {
 // read consistently while task goroutines may be writing them.
 func (n *TaskNode) MarshalJSON() ([]byte, error) {
 	type alias TaskNode
-	n.status.RLock()
-	defer n.status.RUnlock()
+	n.Status.Mutex.RLock()
+	defer n.Status.Mutex.RUnlock()
 	return json.Marshal((*alias)(n))
 }

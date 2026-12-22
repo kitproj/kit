@@ -11,7 +11,8 @@ open Go2Lean Std.WP
 namespace internal.verified.dispatch
 
 set_option maxRecDepth 100000 in
-/-- No reachable state of the program that diamond starts is deadlocked or panicked or has a data race. -/
+/-- The production status methods are race-free in the two-parent model, and
+the final assertion checks that exactly one child is dispatched. -/
 theorem diamond.safe : Conc.Safe diamond.system :=
   Conc.cert_safe _ (conc_cert% diamond.system) false (by decide +kernel)
 
