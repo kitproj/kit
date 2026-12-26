@@ -8,6 +8,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -674,6 +675,66 @@ sleep 30
 
 	// Without the UI (port 0), nothing reads the status channel. More status
 	// changes than its capacity must not block the tasks.
+	// A probe that fails stops the process. That is a failure of the task, and
+	// not a cancel by a newer run or the shutdown, so the restart policy applies.
+	runWithFailingProbe := func(t *testing.T, restartPolicy string, command string) (string, string, error) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		// nothing listens on the port, so the probe fails
+		listener, err := net.Listen("tcp", "localhost:0")
+		assert.NoError(t, err)
+		port := listener.Addr().(*net.TCPAddr).Port
+		assert.NoError(t, listener.Close())
+
+		starts := filepath.Join(t.TempDir(), "starts")
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"service": {
+					Command:       []string{"sh", "-c", "echo start >> " + starts + "; " + command},
+					Ports:         []types.Port{{}},
+					RestartPolicy: restartPolicy,
+					LivenessProbe: &types.Probe{TCPSocket: &types.TCPSocketAction{Port: uint16(port)}, PeriodSeconds: 1, FailureThreshold: 1},
+				},
+			},
+		}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"service"}, nil)
+		}()
+		read := func() string {
+			data, _ := os.ReadFile(starts)
+			return string(data)
+		}
+		var runErr error
+		select {
+		case runErr = <-done:
+		case <-time.After(8 * time.Second):
+			cancel()
+			runErr = <-done
+		}
+		return read(), buffer.String(), runErr
+	}
+
+	t.Run("Service restarts after its liveness probe fails", func(t *testing.T) {
+		starts, logs, _ := runWithFailingProbe(t, "", "exec sleep 30")
+		assert.GreaterOrEqual(t, strings.Count(starts, "start"), 2, "the service must restart")
+		assert.Contains(t, logs, "liveness probe failed")
+	})
+
+	// The probe also fails in the time between the exit and the restart.
+	t.Run("Service with a liveness probe restarts after it exits", func(t *testing.T) {
+		starts, _, _ := runWithFailingProbe(t, "", "exit 1")
+		assert.GreaterOrEqual(t, strings.Count(starts, "start"), 2, "the service must restart")
+	})
+
+	t.Run("Failed liveness probe is a failure with restart policy Never", func(t *testing.T) {
+		starts, _, err := runWithFailingProbe(t, "Never", "exec sleep 30")
+		assert.Equal(t, 1, strings.Count(starts, "start"))
+		assert.EqualError(t, err, "failed tasks: [service]")
+	})
+
 	t.Run("Many status changes without UI do not block", func(t *testing.T) {
 		_, _, logger, _ := setup(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
