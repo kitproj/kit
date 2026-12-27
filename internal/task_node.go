@@ -9,7 +9,6 @@ import (
 
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/verified/dispatch"
-	"github.com/kitproj/kit/internal/verified/phase"
 )
 
 type TaskNode struct {
@@ -65,9 +64,14 @@ func (n *TaskNode) unstall() (string, bool) {
 	return n.Phase, true
 }
 
-func (n *TaskNode) parentStatus() (phaseName string, generation int, blocked bool) {
-	phaseName, generation = n.Status.Snapshot()
-	return phaseName, generation, phase.Blocked(phaseName, n.Task.GetType() == types.TaskTypeJob)
+// asParent is what the scheduler needs to know to start the children of the task.
+func (n *TaskNode) asParent() dispatch.Parent {
+	phaseName, generation := n.Status.Snapshot()
+	return dispatch.Parent{
+		Phase:      phaseName,
+		Generation: generation,
+		IsJob:      n.Task.GetType() == types.TaskTypeJob,
+	}
 }
 
 func (n *TaskNode) getPhase() string {

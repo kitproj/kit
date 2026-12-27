@@ -3,39 +3,106 @@ package internal
 import (
 	"testing"
 
+	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/stretchr/testify/assert"
 )
 
-func TestDispatchFresh(t *testing.T) {
+func TestDispatchStart(t *testing.T) {
+	// c depends on the jobs a and b
+	parents := func(phaseA string, genA int, phaseB string, genB int) []dispatch.Parent {
+		return []dispatch.Parent{
+			{Phase: phaseA, Generation: genA, IsJob: true},
+			{Phase: phaseB, Generation: genB, IsJob: true},
+		}
+	}
+	both := parents("succeeded", 1, "succeeded", 1)
+	last := []int{1, 1}
+
+	// b still runs
+	assert.False(t, dispatch.Start(parents("succeeded", 1, "running", 0), nil, false, true))
+
 	// the event from a: a and b succeeded, c did not run yet
-	first := []int{1, 1}
-	assert.True(t, dispatch.Fresh(nil, first, false))
+	assert.True(t, dispatch.Start(both, nil, false, true))
 
 	// the event from b comes after c started: c must not run again
-	assert.False(t, dispatch.Fresh(first, []int{1, 1}, true))
+	assert.False(t, dispatch.Start(both, last, true, true))
 
-	// a runs again (a watched file changed) and succeeds: c runs again
-	assert.True(t, dispatch.Fresh(first, []int{2, 1}, true))
+	// a watched file of c changed: c runs again
+	assert.True(t, dispatch.Start(both, last, true, false))
+
+	// a runs again (a watched file changed): c waits for it, also if a watched file of c changed
+	assert.False(t, dispatch.Start(parents("running", 1, "succeeded", 1), last, true, true))
+	assert.False(t, dispatch.Start(parents("running", 1, "succeeded", 1), last, true, false))
+
+	// a succeeds: c runs again
+	assert.True(t, dispatch.Start(parents("succeeded", 2, "succeeded", 1), last, true, true))
+}
+
+// The rule was in RunSubgraph and in Fresh, which had no contract. Start must
+// give the same result for each pair of parents.
+func TestDispatchStartIsTheOldRule(t *testing.T) {
+	blocked := func(phase string, isJob bool) bool {
+		switch phase {
+		case "running", "stalled":
+			return isJob
+		case "succeeded", "skipped":
+			return false
+		default:
+			return true
+		}
+	}
+	old := func(parents []dispatch.Parent, last []int, dispatched, fromParent bool) bool {
+		for _, p := range parents {
+			if blocked(p.Phase, p.IsJob) {
+				return false
+			}
+		}
+		if !fromParent || !dispatched {
+			return true
+		}
+		for i, p := range parents {
+			if p.Generation > last[i] {
+				return true
+			}
+		}
+		return false
+	}
+
+	var all []dispatch.Parent
+	for _, phase := range []string{"", "pending", "waiting", "starting", "running", "stalled", "succeeded", "failed", "cancelled", "skipped"} {
+		for gen := range 3 {
+			all = append(all, dispatch.Parent{Phase: phase, Generation: gen, IsJob: true}, dispatch.Parent{Phase: phase, Generation: gen})
+		}
+	}
+	check := func(parents []dispatch.Parent, last []int) {
+		for _, fromParent := range []bool{true, false} {
+			for _, dispatched := range []bool{true, false} {
+				want := old(parents, last, dispatched, fromParent)
+				if got := dispatch.Start(parents, last, dispatched, fromParent); got != want {
+					t.Fatalf("Start(%v, %v, %v, %v) = %v, want %v", parents, last, dispatched, fromParent, got, want)
+				}
+			}
+		}
+	}
+	check(nil, nil)
+	for _, a := range all {
+		check([]dispatch.Parent{a}, []int{1})
+		for _, b := range all {
+			check([]dispatch.Parent{a, b}, []int{1, 1})
+		}
+	}
 }
 
 func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
-	node := TaskNode{Status: dispatch.Status{Phase: "running"}}
-	before, generation, blocked := node.parentStatus()
-	assert.Equal(t, "running", before)
-	assert.Zero(t, generation)
-	assert.True(t, blocked)
+	node := TaskNode{Task: types.Task{Type: types.TaskTypeJob}, Status: dispatch.Status{Phase: "running"}}
+	assert.Equal(t, dispatch.Parent{Phase: "running", IsJob: true}, node.asParent())
 
 	node.Status.Update("succeeded", "", true)
-	completed, generation, blocked := node.parentStatus()
-	assert.Equal(t, "succeeded", completed)
-	assert.Equal(t, 1, generation)
-	assert.False(t, blocked)
+	assert.Equal(t, dispatch.Parent{Phase: "succeeded", Generation: 1, IsJob: true}, node.asParent())
 
 	node.Status.Update("waiting", "", false)
-	_, generation, blocked = node.parentStatus()
-	assert.Equal(t, 1, generation)
-	assert.True(t, blocked)
+	assert.Equal(t, dispatch.Parent{Phase: "waiting", Generation: 1, IsJob: true}, node.asParent())
 }
 
 func Test_taskNode_markStalled(t *testing.T) {

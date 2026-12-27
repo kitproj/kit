@@ -481,6 +481,26 @@ sleep 30
 		assert.NoError(t, err)
 	})
 
+	// The parents finish at almost the same time, so each of the two events can
+	// find that both are done. The child must start once. The runs differ, so
+	// look at more than one.
+	t.Run("A child of two parents starts once", func(t *testing.T) {
+		for range 20 {
+			ctx, cancel, logger, buffer := setup(t)
+			wf := &types.Workflow{
+				Tasks: map[string]types.Task{
+					"a":     {Command: []string{"true"}},
+					"b":     {Command: []string{"true"}},
+					"child": {Command: []string{"sleep", "0.02"}, Dependencies: []string{"a", "b"}},
+				},
+			}
+			err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, []string{"a", "b"})
+			cancel()
+			assert.NoError(t, err)
+			assert.Equal(t, 1, strings.Count(buffer.String(), "[child] (waiting)"))
+		}
+	})
+
 	t.Run("Kit waits for each requested job", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()

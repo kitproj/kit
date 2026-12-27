@@ -31,8 +31,6 @@ roots = [
   "internal.verified.envvar.envvar_proofs",
   "internal.verified.hook.hook_gen",
   "internal.verified.hook.hook_proofs",
-  "internal.verified.phase.phase_gen",
-  "internal.verified.phase.phase_proofs",
   "internal.verified.runlock.runlock_gen",
   "internal.verified.runlock.runlock_proofs",
   "internal.verified.shutdown.shutdown_gen",
