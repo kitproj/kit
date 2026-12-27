@@ -441,7 +441,9 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						sema := semaphores.Get(t.Semaphore)
 						setNodeStatus(node, "waiting", "waiting for semaphore")
 						if err := sema.Acquire(ctx, 1); err != nil {
-							setNodeStatus(node, "failed", fmt.Sprintf("failed to acquire semaphore: %v", err))
+							// Acquire fails only if a newer run or the shutdown cancelled
+							// this run while it waited, so the task did not fail
+							setNodeStatus(node, "cancelled", "")
 							return
 						}
 						setNodeStatus(node, "waiting", "acquired semaphore")

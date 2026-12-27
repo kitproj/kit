@@ -419,6 +419,69 @@ sleep 30
 		assert.Equal(t, 2, count)
 	})
 
+	// Two tasks share a semaphore or a mutex, so one of them waits for it when
+	// the workflow is cancelled. The one that waits did not fail.
+	for _, tc := range []struct {
+		name string
+		set  func(*types.Task)
+	}{
+		{"semaphore", func(task *types.Task) { task.Semaphore = "cancelled-while-waiting" }},
+		{"mutex", func(task *types.Task) { task.Mutex = "cancelled-while-waiting" }},
+	} {
+		t.Run("Cancelled while waiting for a "+tc.name, func(t *testing.T) {
+			ctx, cancel, logger, buffer := setup(t)
+			defer cancel()
+
+			task := types.Task{Command: []string{"sleep", "30"}}
+			tc.set(&task)
+			wf := &types.Workflow{
+				Semaphores: map[string]int{"cancelled-while-waiting": 1},
+				Tasks:      map[string]types.Task{"a": task, "b": task},
+			}
+
+			done := make(chan error, 1)
+			go func() {
+				done <- RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"a", "b"}, nil)
+			}()
+			sleep(t)
+			cancel()
+			assert.NoError(t, <-done)
+			assert.NotContains(t, buffer.String(), "(failed)")
+			// neither the one that ran nor the one that waited
+			assert.Contains(t, buffer.String(), "[a] (cancelled)")
+			assert.Contains(t, buffer.String(), "[b] (cancelled)")
+		})
+	}
+
+	// A change of a watched file replaces a run that waits for a semaphore. If
+	// the replaced run failed, kit could stop the workflow.
+	t.Run("Replaced while waiting for a semaphore", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		wf := &types.Workflow{
+			Semaphores: map[string]int{"s": 1},
+			Tasks: map[string]types.Task{
+				"hold": {Command: []string{"sleep", "1"}, Semaphore: "s"},
+				"pre":  {Command: []string{"sleep", "0.2"}},
+				// it waits after hold has the semaphore
+				"wait": {Command: []string{"echo", "waited"}, Semaphore: "s", Dependencies: []string{"pre"}, Watch: []string{"testdata/marker"}},
+			},
+		}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"hold", "wait"}, nil)
+		}()
+		time.Sleep(500 * time.Millisecond)
+		assert.NoError(t, os.WriteFile("testdata/marker", nil, 0644))
+
+		assert.NoError(t, <-done)
+		assert.Contains(t, buffer.String(), "[wait] testdata/marker changed, re-running")
+		assert.Contains(t, buffer.String(), "waited")
+		assert.NotContains(t, buffer.String(), "(failed)")
+	})
+
 	t.Run("Service without ports is running", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()
