@@ -546,7 +546,8 @@ sleep 30
 
 	// Kit skips the parents, so all of them are done at almost the same time,
 	// and most of their events come after the child started. The child must
-	// start once. The runs differ, so look at more than one.
+	// start once. The runs differ, so look at more than one. With one CPU the
+	// events come one by one, and this test finds nothing.
 	t.Run("A child of many parents starts once", func(t *testing.T) {
 		for range 20 {
 			ctx, cancel, logger, buffer := setup(t)
