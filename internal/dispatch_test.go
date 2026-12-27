@@ -90,6 +90,7 @@ func TestDispatchStartIsTheOldRule(t *testing.T) {
 		check([]dispatch.Parent{a}, []int{1})
 		for _, b := range all {
 			check([]dispatch.Parent{a, b}, []int{1, 1})
+			check([]dispatch.Parent{a, b}, []int{0, 2})
 		}
 	}
 }

@@ -224,12 +224,12 @@ def diamond.invariant_1 : Conc.SExpr :=
   (.le (.var 0) (.lit 1))
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting".
-/-- The concurrent program that `rerun` starts (models.go:46): a state machine. -/
+/-- The concurrent program that `rerun` starts (models.go:47): a state machine. -/
 def rerun.system : Conc.Sys := { main := 0, funcs := [
   { name := "rerun", nlocals := 16,
-    pos := ["models.go:47", "models.go:48", "models.go:48", "models.go:48", "models.go:48", "models.go:48", "models.go:49", "models.go:51", "models.go:52", "models.go:53", "models.go:53", "models.go:53", "models.go:54", "models.go:55", "models.go:56", "models.go:57", "models.go:58", "models.go:59", "models.go:60", "models.go:58", "models.go:53", "models.go:53", "models.go:63", "models.go:63", "models.go:63", "models.go:64", "models.go:63", "models.go:66"],
+    pos := ["models.go:48", "models.go:49", "models.go:49", "models.go:49", "models.go:49", "models.go:49", "models.go:50", "models.go:52", "models.go:53", "models.go:54", "models.go:54", "models.go:54", "models.go:55", "models.go:56", "models.go:57", "models.go:58", "models.go:59", "models.go:60", "models.go:61", "models.go:59", "models.go:54", "models.go:54", "models.go:64", "models.go:64", "models.go:64", "models.go:65", "models.go:64", "models.go:67"],
     code := [
-      .makeChan 1 2,
+      .makeChan 1 3,
       .makeRWMutex 2,
       .alloc 6 [(.lit 0), (.lit 0), (.lit 0)],
       .assign 3 (.add (.var 6) (.lit 0)),
@@ -238,7 +238,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .spawn 1 [(.var 2), (.var 3), (.var 4), (.var 5), (.var 1)],
       .assign 0 (.lit 0),
       .assign 7 (.snoc .nil (.lit 0)),
-      .assign 8 (.lit 2),
+      .assign 8 (.lit 3),
       .assign 9 (.lit 0),
       .jz (.lt (.var 9) (.var 8)) 22,
       .recv (.var 1) 10 11,
@@ -258,12 +258,13 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .jmp 27,
       .ret []] },
   { name := "finishTwice", nlocals := 5,
-    pos := ["models.go:69", "models.go:70", "models.go:71", "models.go:72", "models.go:73", "models.go:74"],
+    pos := ["models.go:70", "models.go:71", "models.go:72", "models.go:73", "models.go:74", "models.go:75", "models.go:76"],
     code := [
       .call 2 [(.var 0), (.var 1), (.var 2), (.var 3), (.lit 1), (.lit 0), (.lit 1)] [],
       .send (.var 4) (.lit 1),
       .call 2 [(.var 0), (.var 1), (.var 2), (.var 3), (.lit 5), (.lit 0), (.lit 0)] [],
       .call 2 [(.var 0), (.var 1), (.var 2), (.var 3), (.lit 1), (.lit 0), (.lit 1)] [],
+      .send (.var 4) (.lit 1),
       .send (.var 4) (.lit 1),
       .ret []] },
   { name := "Update", nlocals := 10,
@@ -347,7 +348,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.lit 0)],
       .halt] }] }
 
-/-- `//lean:always starts <= 2` (models.go:45): a condition over the states of `rerun.system`. -/
+/-- `//lean:always starts <= 2` (models.go:46): a condition over the states of `rerun.system`. -/
 def rerun.invariant_1 : Conc.SExpr :=
   (.le (.var 0) (.lit 2))
 

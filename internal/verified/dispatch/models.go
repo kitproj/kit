@@ -39,18 +39,19 @@ func finish(p *Status, events chan<- int) {
 // rerun models a parent that runs twice, because a file that it watches
 // changed. The scheduler can see an event late, when the parent runs again or
 // has already finished again. The child must not miss the second run of the
-// parent, and it must not start more often than the parent finished.
+// parent, and it must not start more often than the parent finished: the third
+// event says nothing new.
 //
 //lean:system
 //lean:always starts <= 2
 func rerun() {
-	events := make(chan int, 2)
+	events := make(chan int, 3)
 	var parent Status
 	go finishTwice(&parent, events)
 
 	starts := 0
 	last := []int{0}
-	for range 2 {
+	for range 3 {
 		<-events
 		phase, gen := parent.Snapshot()
 		parents := []Parent{Parent{phase, gen, true}}
@@ -70,5 +71,6 @@ func finishTwice(p *Status, events chan<- int) {
 	events <- 1
 	p.Update("waiting", "", false)
 	p.Update("succeeded", "", true)
+	events <- 1
 	events <- 1
 }
