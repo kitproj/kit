@@ -20,8 +20,8 @@ func TestTaskNodeMarshalStatus(t *testing.T) {
 
 func TestTaskNodeParentStatus(t *testing.T) {
 	isBlocked := func(n *TaskNode) bool {
-		_, _, blocked := n.parentStatus()
-		return blocked
+		parent := n.asParent()
+		return dispatch.Blocked(parent.Phase, parent.IsJob)
 	}
 	service := types.Task{Ports: []types.Port{{}}}
 	t.Run("service running", func(t *testing.T) {

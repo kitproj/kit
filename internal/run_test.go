@@ -544,6 +544,27 @@ sleep 30
 		assert.NoError(t, err)
 	})
 
+	// Kit skips the parents, so all of them are done at almost the same time,
+	// and most of their events come after the child started. The child must
+	// start once. The runs differ, so look at more than one. With one CPU the
+	// events come one by one, and this test finds nothing.
+	t.Run("A child of many parents starts once", func(t *testing.T) {
+		for range 20 {
+			ctx, cancel, logger, buffer := setup(t)
+			parents := []string{"a", "b", "c", "d", "e", "f", "g", "h"}
+			wf := &types.Workflow{Tasks: map[string]types.Task{
+				"child": {Command: []string{"sleep", "0.02"}, Dependencies: parents},
+			}}
+			for _, name := range parents {
+				wf.Tasks[name] = types.Task{Command: []string{"true"}}
+			}
+			err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, parents)
+			cancel()
+			assert.NoError(t, err)
+			assert.Equal(t, 1, strings.Count(buffer.String(), "[child] (waiting)"))
+		}
+	})
+
 	t.Run("Kit waits for each requested job", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()

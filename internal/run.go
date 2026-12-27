@@ -328,26 +328,21 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				}
 
 				// we will only execute this task, if its parents are "succeeded" or "skipped" or ("running" and the task is a service)
-				blocked := false
-				parents := subgraph.Parents[taskName]
-				parentGens := make([]int, len(parents))
-				for i, parentName := range parents {
-					parent := subgraph.Nodes[parentName]
-					parentPhase, gen, parentBlocked := parent.parentStatus()
-					parentGens[i] = gen
-					if parentBlocked {
-						logger.Printf("task %q is blocked by %q (%s): %s\n", taskName, parentName, parentPhase, parent.getMessage())
-						blocked = true
+				parentNames := subgraph.Parents[taskName]
+				parents := make([]dispatch.Parent, len(parentNames))
+				parentGens := make([]int, len(parentNames))
+				for i, parentName := range parentNames {
+					node := subgraph.Nodes[parentName]
+					parent := node.asParent()
+					parents[i] = parent
+					parentGens[i] = parent.Generation
+					if dispatch.Blocked(parent.Phase, parent.IsJob) {
+						logger.Printf("task %q is blocked by %q (%s): %s\n", taskName, parentName, parent.Phase, node.getMessage())
 					}
 				}
 
-				if blocked {
-					continue
-				}
-
 				last, dispatched := lastRuns[taskName]
-				if fromParent && !dispatch.Fresh(last, parentGens, dispatched) {
-					// another parent queued this task for the same parent runs
+				if !dispatch.Start(parents, last, dispatched, fromParent) {
 					continue
 				}
 				lastRuns[taskName] = parentGens
