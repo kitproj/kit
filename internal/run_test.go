@@ -689,6 +689,37 @@ sleep 30
 
 	// Without the UI (port 0), nothing reads the status channel. More status
 	// changes than its capacity must not block the tasks.
+	// A run holds its lock while its hook runs, so the newer runs wait for it.
+	// Each of them is replaced while it waits, but not the last one.
+	t.Run("Only the last of the runs that wait for the lock starts", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"service": {Command: []string{"sh", "-c", "echo hello; sleep 30"}, Type: "Service", Watch: []string{"testdata/marker"},
+					Lifecycle: &types.Lifecycle{OnExit: "hook"}},
+				"hook": {Command: []string{"sleep", "2"}},
+			},
+		}
+
+		done := make(chan error, 1)
+		go func() {
+			done <- RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"service"}, nil)
+		}()
+		sleep(t)
+		// more than the time that the watcher waits for more changes
+		for i := 0; i < 3; i++ {
+			assert.NoError(t, os.WriteFile("testdata/marker", nil, 0644))
+			time.Sleep(400 * time.Millisecond)
+		}
+		time.Sleep(2 * time.Second)
+		cancel()
+		assert.NoError(t, <-done)
+		assert.Equal(t, 3, strings.Count(buffer.String(), "changed, re-running"))
+		assert.Equal(t, 2, strings.Count(buffer.String(), "hello"))
+	})
+
 	t.Run("Many status changes without UI do not block", func(t *testing.T) {
 		_, _, logger, _ := setup(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
