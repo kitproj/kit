@@ -23,6 +23,7 @@ import (
 	"github.com/kitproj/kit/internal/verified/completion"
 	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/kitproj/kit/internal/verified/hook"
+	"github.com/kitproj/kit/internal/verified/runlock"
 	"github.com/kitproj/kit/internal/verified/shutdown"
 	"github.com/pkg/browser"
 	"k8s.io/utils/strings/slices"
@@ -368,20 +369,17 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 				go func(node *TaskNode, ctx context.Context, cancel context.CancelFunc) {
 
-					// lock the task, so we do not run two instances of it at the same time
-					node.mu.Lock()
-
 					defer cancel()
 
 					// send a poison pill to indicate that we've finish and the main loop must check to see if we need to exit
 					defer func() { events <- poisonPill }()
 					defer wg.Done()
-					defer node.mu.Unlock()
 
-					// a newer run or the shutdown cancelled this run while it waited for the lock
-					if ctx.Err() != nil {
+					// lock the task, so we do not run two instances of it at the same time
+					if started := runlock.Enter(ctx, node.mu); !started {
 						return
 					}
+					defer node.mu.Unlock()
 
 					t := node.Task
 
