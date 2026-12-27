@@ -32,7 +32,8 @@ func diamond() {
 }
 
 func finish(p *Status, events chan<- int) {
-	p.Update("succeeded", "", true)
+	run := p.Begin()
+	p.Update(run, "succeeded", "", true)
 	events <- 1
 }
 
@@ -67,10 +68,11 @@ func rerun() {
 }
 
 func finishTwice(p *Status, events chan<- int) {
-	p.Update("succeeded", "", true)
+	run := p.Begin()
+	p.Update(run, "succeeded", "", true)
 	events <- 1
-	p.Update("waiting", "", false)
-	p.Update("succeeded", "", true)
+	run = p.Begin()
+	p.Update(run, "succeeded", "", true)
 	events <- 1
 	events <- 1
 }

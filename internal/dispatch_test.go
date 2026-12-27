@@ -99,11 +99,20 @@ func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
 	node := TaskNode{Task: types.Task{Type: types.TaskTypeJob}, Status: dispatch.Status{Phase: "running"}}
 	assert.Equal(t, dispatch.Parent{Phase: "running", IsJob: true}, node.asParent())
 
-	node.Status.Update("succeeded", "", true)
+	run := node.Status.Begin()
+	assert.Equal(t, dispatch.Parent{Phase: "waiting", IsJob: true}, node.asParent())
+	assert.True(t, node.Status.Update(run, "succeeded", "", true))
 	assert.Equal(t, dispatch.Parent{Phase: "succeeded", Generation: 1, IsJob: true}, node.asParent())
 
-	node.Status.Update("waiting", "", false)
+	newer := node.Status.Begin()
 	assert.Equal(t, dispatch.Parent{Phase: "waiting", Generation: 1, IsJob: true}, node.asParent())
+
+	// the run that was replaced says nothing any more
+	assert.False(t, node.Status.Update(run, "succeeded", "", true))
+	assert.Equal(t, dispatch.Parent{Phase: "waiting", Generation: 1, IsJob: true}, node.asParent())
+
+	assert.True(t, node.Status.Update(newer, "failed", "", false))
+	assert.Equal(t, dispatch.Parent{Phase: "failed", Generation: 1, IsJob: true}, node.asParent())
 }
 
 func Test_taskNode_markStalled(t *testing.T) {

@@ -565,6 +565,39 @@ sleep 30
 		}
 	})
 
+	// The file of a changes while the hook of its first run is not done yet, so
+	// the second run waits for it. Then b, the last job, ends. Kit accepted the
+	// change, so it must not exit with the result of the first run of a.
+	t.Run("Kit does not exit before a changed task runs again", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		dir := t.TempDir()
+		input, runs := dir+"/input", dir+"/runs"
+		assert.NoError(t, os.WriteFile(input, []byte("old"), 0644))
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"a": {
+					Sh:            "cat " + input + " >> " + runs,
+					Watch:         []string{input},
+					RestartPolicy: "Never",
+					Lifecycle:     &types.Lifecycle{OnSuccess: "hook"},
+				},
+				"b":    {Sh: "sleep 0.8", RestartPolicy: "Never"},
+				"hook": {Sh: "sleep 1.5"},
+			},
+		}
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			_ = os.WriteFile(input, []byte("new"), 0644)
+		}()
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"a", "b"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "changed, re-running")
+		got, err := os.ReadFile(runs)
+		assert.NoError(t, err)
+		assert.Equal(t, "oldnew", string(got))
+	})
+
 	t.Run("Kit waits for each requested job", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()

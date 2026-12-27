@@ -319,6 +319,12 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 			// the event is the name of the task to run
 			case string, childEvent:
+				// Kit exits now. A new run would not start, and it must not hide
+				// the result of the last one.
+				if ctx.Err() != nil {
+					continue
+				}
+
 				var taskName string
 				child, fromParent := x.(childEvent)
 				if fromParent {
@@ -358,6 +364,9 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				// first and doCancel would not stop this run.
 				runCtx, runCancel := context.WithCancel(ctx)
 				node.setCancel(runCancel)
+				// The result of the run before does not count any more, also if the
+				// new run must wait for it to end.
+				run := node.Status.Begin()
 
 				// each task is executed in a separate goroutine
 				wg.Add(1)
@@ -388,7 +397,10 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					logger := log.New(out, "", 0)
 
 					updateNodeStatus := func(node *TaskNode, phase, message string, releasesChildren bool) {
-						node.Status.Update(phase, message, releasesChildren)
+						if !node.Status.Update(run, phase, message, releasesChildren) {
+							// a newer run replaced this one
+							return
+						}
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
 						setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 						logger.Println(message)
