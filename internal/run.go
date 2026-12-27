@@ -457,14 +457,19 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 					p := proc.New(taskName, t, logger, types.Spec(*wf))
 
+					// A failed probe stops the process, but it does not cancel the
+					// run: ctx means that a newer run or the shutdown replaced this
+					// one, and then there is no restart.
+					procCtx, stopProc := context.WithCancelCause(ctx)
+					defer stopProc(nil)
+
 					if probe := t.GetLivenessProbe(); probe != nil {
 						liveFunc := func(live bool, err error) {
 							if !live {
-								setNodeStatus(node, "failed", fmt.Sprintf("liveness probe failed: %v", err))
-								cancel()
+								stopProc(fmt.Errorf("liveness probe failed: %w", err))
 							}
 						}
-						go probeLoop(ctx, *probe, liveFunc)
+						go probeLoop(procCtx, *probe, liveFunc)
 					}
 					if probe := t.GetReadinessProbe(); probe != nil {
 						readyFunc := func(ready bool, err error) {
@@ -472,11 +477,10 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 								updateNodeStatus(node, "running", "readiness probe succeeded", true)
 								queueChildren()
 							} else {
-								setNodeStatus(node, "failed", fmt.Sprintf("readiness probe failed: %v", err))
-								cancel()
+								stopProc(fmt.Errorf("readiness probe failed: %w", err))
 							}
 						}
-						go probeLoop(ctx, *probe, readyFunc)
+						go probeLoop(procCtx, *probe, readyFunc)
 					}
 
 					if t.GetType() == types.TaskTypeService {
@@ -535,7 +539,13 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						out = io.MultiWriter(out, buf)
 					}
 
-					err = p.Run(ctx, out, out)
+					err = p.Run(procCtx, out, out)
+					// the process ended because a probe failed: that is why the task failed
+					if cause := context.Cause(procCtx); cause != nil && ctx.Err() == nil {
+						err = cause
+					}
+					// the probes must not run while the task waits for its restart
+					stopProc(nil)
 					// if the task was cancelled, we don't want to restart it, this is normal exit
 					if errors.Is(ctx.Err(), context.Canceled) {
 						setNodeStatus(node, "cancelled", "")

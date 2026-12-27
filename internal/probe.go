@@ -46,6 +46,11 @@ func probeLoop(ctx context.Context, probe types.Probe, callback func(ok bool, er
 				panic(fmt.Errorf("probe not supported"))
 			}
 
+			// the process stopped during the probe, so the result says nothing
+			if ctx.Err() != nil {
+				return
+			}
+
 			if err == nil {
 				failures = 0
 				successes++
