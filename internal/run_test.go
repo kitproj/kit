@@ -599,7 +599,7 @@ sleep 30
 	})
 
 	// A job that always restarts has a new run soon after each success. Its
-	// children must start all the same.
+	// children must start before that.
 	t.Run("The child of a job that always restarts", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()
@@ -611,9 +611,12 @@ sleep 30
 				"child": {Command: []string{"echo", "hello"}, Dependencies: []string{"poll"}},
 			},
 		}
+		start := time.Now()
 		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, nil)
 		assert.NoError(t, err)
 		assert.Contains(t, buffer.String(), "[child] (succeeded)")
+		// the parent restarts after 3 seconds, and the child does not wait for it
+		assert.Less(t, time.Since(start), 3*time.Second)
 	})
 
 	// The file of a failed service changes while its hook runs, and kit exits
