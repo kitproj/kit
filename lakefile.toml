@@ -10,7 +10,7 @@ experimental.intrinsic = true
 [[require]]
 name = "go2lean"
 git = "https://github.com/kitproj/go2lean"
-rev = "c32ef7fac773932d24209aff2991cb9e199e87cf"
+rev = "3b61958c971c1427e2e3470da972b7be0f174152"
 subDir = "lean"
 
 # The Lean files of each package are next to its Go files:
@@ -23,16 +23,12 @@ srcDir = "."
 roots = [
   "internal.types.types_gen",
   "internal.types.types_proofs",
-  "internal.verified.completion.completion_gen",
-  "internal.verified.completion.completion_proofs",
   "internal.verified.dispatch.dispatch_gen",
   "internal.verified.dispatch.dispatch_proofs",
   "internal.verified.envvar.envvar_gen",
   "internal.verified.envvar.envvar_proofs",
   "internal.verified.hook.hook_gen",
   "internal.verified.hook.hook_proofs",
-  "internal.verified.runlock.runlock_gen",
-  "internal.verified.runlock.runlock_proofs",
   "internal.verified.shutdown.shutdown_gen",
   "internal.verified.shutdown.shutdown_proofs",
 ]

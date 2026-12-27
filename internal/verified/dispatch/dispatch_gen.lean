@@ -7,6 +7,13 @@ set_option linter.unusedVariables false
 
 namespace internal.verified.dispatch
 
+/-- `type Task struct` -/
+structure Task where
+  Phase : GoString := default
+  IsJob : Bool := false
+  Restart : GoString := default
+  deriving Repr, DecidableEq, Inhabited
+
 /-- `type Parent struct` -/
 structure Parent where
   Phase : GoString := default
@@ -14,7 +21,82 @@ structure Parent where
   IsJob : Bool := false
   deriving Repr, DecidableEq, Inhabited
 
-/-- `func Blocked(phase string, isJob bool) bool` (dispatch.go:18) -/
+/-- `func Fatal(t Task) bool` (completion.go:14) -/
+def Fatal (t : Task) : GoM Bool := do
+  return decide ((t.Phase = (GoString.ofList [102, 97, 105, 108, 101, 100])) ∧ (t.Restart = (GoString.ofList [78, 101, 118, 101, 114])))
+
+/-- The contract of `Fatal`. -/
+abbrev Fatal.spec : Prop :=
+  ∀ (t : Task),
+    ⦃ True ⦄ Fatal t ⦃ fun result => (result = true) ↔ ((t.Phase = (GoString.ofList [102, 97, 105, 108, 101, 100])) ∧ (t.Restart = (GoString.ofList [78, 101, 118, 101, 114]))) ⦄
+
+/-- `func Complete(t Task) bool` (completion.go:23) -/
+def Complete (t : Task) : GoM Bool := do
+  if (t.Phase = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (t.Phase = (GoString.ofList [115, 107, 105, 112, 112, 101, 100])) then
+    return true
+  else if (t.Phase = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (t.Phase = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])) then
+    return !t.IsJob
+  else
+    return false
+
+/-- The contract of `Complete`. -/
+abbrev Complete.spec : Prop :=
+  ∀ (t : Task),
+    ⦃ True ⦄ Complete t ⦃ fun result => (result = true) ↔ (((t.Phase = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (t.Phase = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ (t.IsJob = true)) ∧ ((t.Phase = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (t.Phase = (GoString.ofList [115, 116, 97, 108, 108, 101, 100]))))) ⦄
+
+/-- `func AllComplete(requested []Task) bool` (completion.go:37) -/
+def AllComplete (requested : (Slice Task)) : GoM Bool := do
+  let mut ret : Option Bool := none
+  let mut i : Int64 := 0
+  while i < requested.len
+    invariant done =>
+      (ret = none → (((0 ≤ i.toInt) ∧ (i.toInt ≤ (requested.size : Int))) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → (((((requested.at! j.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! j.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! j.toNat).IsJob = true)) ∧ ((((requested.at! j.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! j.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))))) ∧
+        (¬ done → ret = none) ∧
+        (match ret with | none => True | some result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (requested.size : Int))) → (((((requested.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! i.toNat).IsJob = true)) ∧ ((((requested.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100]))))))) ∧
+        (done → ret = none → ¬ (i < requested.len))
+    decreasing ((requested.size : Int) - i.toInt).toNat
+  do
+    if !(← Complete (← requested.get i)) then
+      ret := some false
+      break
+    i := i + 1
+  match ret with
+  | some retv => return retv
+  | none => pure ()
+  return true
+
+/-- The contract of `AllComplete`. -/
+abbrev AllComplete.spec : Prop :=
+  ∀ (requested : (Slice Task)),
+    ⦃ True ⦄ AllComplete requested ⦃ fun result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (requested.size : Int))) → (((((requested.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! i.toNat).IsJob = true)) ∧ ((((requested.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))) ⦄
+
+/-- `func Finished(requested []Task) bool` (completion.go:53) -/
+def Finished (requested : (Slice Task)) : GoM Bool := do
+  let mut ret : Option Bool := none
+  let mut i : Int64 := 0
+  while i < requested.len
+    invariant done =>
+      (ret = none → (((0 ≤ i.toInt) ∧ (i.toInt ≤ (requested.size : Int))) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → ((((requested.at! j.toNat).Restart) ≠ (GoString.ofList [65, 108, 119, 97, 121, 115])) ∧ (((((requested.at! j.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! j.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! j.toNat).IsJob = true)) ∧ ((((requested.at! j.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! j.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100]))))))))) ∧
+        (¬ done → ret = none) ∧
+        (match ret with | none => True | some result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (requested.size : Int))) → ((((requested.at! i.toNat).Restart) ≠ (GoString.ofList [65, 108, 119, 97, 121, 115])) ∧ (((((requested.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! i.toNat).IsJob = true)) ∧ ((((requested.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))))) ∧
+        (done → ret = none → ¬ (i < requested.len))
+    decreasing ((requested.size : Int) - i.toInt).toNat
+  do
+    if (← if (((← requested.get i).Restart) = (GoString.ofList [65, 108, 119, 97, 121, 115])) then pure true else (do return (!(← Complete (← requested.get i))))) then
+      ret := some false
+      break
+    i := i + 1
+  match ret with
+  | some retv => return retv
+  | none => pure ()
+  return true
+
+/-- The contract of `Finished`. -/
+abbrev Finished.spec : Prop :=
+  ∀ (requested : (Slice Task)),
+    ⦃ True ⦄ Finished requested ⦃ fun result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (requested.size : Int))) → ((((requested.at! i.toNat).Restart) ≠ (GoString.ofList [65, 108, 119, 97, 121, 115])) ∧ (((((requested.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((requested.at! i.toNat).IsJob = true)) ∧ ((((requested.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((requested.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100]))))))) ⦄
+
+/-- `func Blocked(phase string, isJob bool) bool` (dispatch.go:20) -/
 def Blocked (phase : GoString) (isJob : Bool) : GoM Bool := do
   if (phase = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (phase = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])) then
     return isJob
@@ -25,14 +107,14 @@ abbrev Blocked.spec : Prop :=
   ∀ (phase : GoString) (isJob : Bool),
     ⦃ True ⦄ Blocked phase isJob ⦃ fun result => (result = true) ↔ (¬ (((phase = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (phase = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ (isJob = true)) ∧ ((phase = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (phase = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))) ⦄
 
-/-- `func Ready(parents []Parent) bool` (dispatch.go:28) -/
+/-- `func Ready(parents []Parent) bool` (dispatch.go:30) -/
 def Ready (parents : (Slice Parent)) : GoM Bool := do
   let mut ret : Option Bool := none
   let mut i : Int64 := 0
   while i < parents.len
     invariant done =>
-      ((0 ≤ i.toInt) ∧ (i.toInt ≤ (parents.size : Int))) ∧
-        (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → (((((parents.at! j.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((parents.at! j.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((parents.at! j.toNat).IsJob = true)) ∧ ((((parents.at! j.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((parents.at! j.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))) ∧
+      (ret = none → (((0 ≤ i.toInt) ∧ (i.toInt ≤ (parents.size : Int))) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → (((((parents.at! j.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((parents.at! j.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((parents.at! j.toNat).IsJob = true)) ∧ ((((parents.at! j.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((parents.at! j.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))))) ∧
+        (¬ done → ret = none) ∧
         (match ret with | none => True | some result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parents.size : Int))) → (((((parents.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((parents.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((parents.at! i.toNat).IsJob = true)) ∧ ((((parents.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((parents.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100]))))))) ∧
         (done → ret = none → ¬ (i < parents.len))
     decreasing ((parents.size : Int) - i.toInt).toNat
@@ -52,14 +134,14 @@ abbrev Ready.spec : Prop :=
   ∀ (parents : (Slice Parent)),
     ⦃ True ⦄ Ready parents ⦃ fun result => (result = true) ↔ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parents.size : Int))) → (((((parents.at! i.toNat).Phase) = (GoString.ofList [115, 117, 99, 99, 101, 101, 100, 101, 100])) ∨ (((parents.at! i.toNat).Phase) = (GoString.ofList [115, 107, 105, 112, 112, 101, 100]))) ∨ ((¬ ((parents.at! i.toNat).IsJob = true)) ∧ ((((parents.at! i.toNat).Phase) = (GoString.ofList [114, 117, 110, 110, 105, 110, 103])) ∨ (((parents.at! i.toNat).Phase) = (GoString.ofList [115, 116, 97, 108, 108, 101, 100])))))) ⦄
 
-/-- `func Fresh(parents []Parent, last []int) bool` (dispatch.go:46) -/
+/-- `func Fresh(parents []Parent, last []int) bool` (dispatch.go:48) -/
 def Fresh (parents : (Slice Parent)) (last : (Slice Int64)) : GoM Bool := do
   let mut ret : Option Bool := none
   let mut i : Int64 := 0
   while i < parents.len
     invariant done =>
-      ((0 ≤ i.toInt) ∧ (i.toInt ≤ (parents.size : Int))) ∧
-        (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → (((parents.at! j.toNat).Generation.toInt) ≤ ((last.at! j.toNat).toInt))) ∧
+      (ret = none → (((0 ≤ i.toInt) ∧ (i.toInt ≤ (parents.size : Int))) ∧ (∀ (j : Int), ((0 ≤ j) ∧ (j < i.toInt)) → (((parents.at! j.toNat).Generation.toInt) ≤ ((last.at! j.toNat).toInt))))) ∧
+        (¬ done → ret = none) ∧
         (match ret with | none => True | some result => (result = true) ↔ (¬ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parents.size : Int))) → (((parents.at! i.toNat).Generation.toInt) ≤ ((last.at! i.toNat).toInt))))) ∧
         (done → ret = none → ¬ (i < parents.len))
     decreasing ((parents.size : Int) - i.toInt).toNat
@@ -78,7 +160,7 @@ abbrev Fresh.spec : Prop :=
   ∀ (parents : (Slice Parent)) (last : (Slice Int64)),
     ⦃ (last.size : Int) = (parents.size : Int) ⦄ Fresh parents last ⦃ fun result => (result = true) ↔ (¬ (∀ (i : Int), ((0 ≤ i) ∧ (i < (parents.size : Int))) → (((parents.at! i.toNat).Generation.toInt) ≤ ((last.at! i.toNat).toInt)))) ⦄
 
-/-- `func Start(parents []Parent, last []int, dispatched bool, fromParent bool) bool` (dispatch.go:66) -/
+/-- `func Start(parents []Parent, last []int, dispatched bool, fromParent bool) bool` (dispatch.go:68) -/
 def Start (parents : (Slice Parent)) (last : (Slice Int64)) (dispatched : Bool) (fromParent : Bool) : GoM Bool := do
   let ready : Bool := (← Ready parents)
   if !ready then
@@ -189,7 +271,7 @@ def diamond.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 8), (.var 9)],
       .halt] },
   { name := "Start", nlocals := 6,
-    pos := ["dispatch.go:67", "dispatch.go:68", "dispatch.go:69", "dispatch.go:68", "dispatch.go:71", "dispatch.go:72", "dispatch.go:71", "dispatch.go:74", "dispatch.go:75", "dispatch.go:76"],
+    pos := ["dispatch.go:69", "dispatch.go:70", "dispatch.go:71", "dispatch.go:70", "dispatch.go:73", "dispatch.go:74", "dispatch.go:73", "dispatch.go:76", "dispatch.go:77", "dispatch.go:78"],
     code := [
       .call 6 [(.var 0)] [4],
       .jz (.not (.var 4)) 4,
@@ -202,7 +284,7 @@ def diamond.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 5)],
       .halt] },
   { name := "Ready", nlocals := 3,
-    pos := ["dispatch.go:32", "dispatch.go:32", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:34", "dispatch.go:35", "dispatch.go:34", "dispatch.go:32", "dispatch.go:32", "dispatch.go:38", "dispatch.go:39"],
+    pos := ["dispatch.go:34", "dispatch.go:34", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:36", "dispatch.go:37", "dispatch.go:36", "dispatch.go:34", "dispatch.go:34", "dispatch.go:40", "dispatch.go:41"],
     code := [
       .assign 1 (.lit 0),
       .jz (.lt (.var 1) (.len (.var 0))) 12,
@@ -219,7 +301,7 @@ def diamond.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.lit 1)],
       .halt] },
   { name := "Blocked", nlocals := 2,
-    pos := ["dispatch.go:19", "dispatch.go:20", "dispatch.go:19", "dispatch.go:22", "dispatch.go:23"],
+    pos := ["dispatch.go:21", "dispatch.go:22", "dispatch.go:21", "dispatch.go:24", "dispatch.go:25"],
     code := [
       .jz (.not (.mul (.not (.eq (.var 0) (.lit 2))) (.not (.eq (.var 0) (.lit 3))))) 3,
       .ret [(.var 1)],
@@ -227,7 +309,7 @@ def diamond.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.mul (.not (.not (.not (.eq (.var 0) (.lit 1))))) (.not (.not (.not (.eq (.var 0) (.lit 4))))))],
       .halt] },
   { name := "Fresh", nlocals := 3,
-    pos := ["dispatch.go:50", "dispatch.go:50", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:52", "dispatch.go:51", "dispatch.go:50", "dispatch.go:50", "dispatch.go:55", "dispatch.go:56"],
+    pos := ["dispatch.go:52", "dispatch.go:52", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:54", "dispatch.go:53", "dispatch.go:52", "dispatch.go:52", "dispatch.go:57", "dispatch.go:58"],
     code := [
       .assign 2 (.lit 0),
       .jz (.lt (.var 2) (.len (.var 0))) 11,
@@ -350,7 +432,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 8), (.var 9)],
       .halt] },
   { name := "Start", nlocals := 6,
-    pos := ["dispatch.go:67", "dispatch.go:68", "dispatch.go:69", "dispatch.go:68", "dispatch.go:71", "dispatch.go:72", "dispatch.go:71", "dispatch.go:74", "dispatch.go:75", "dispatch.go:76"],
+    pos := ["dispatch.go:69", "dispatch.go:70", "dispatch.go:71", "dispatch.go:70", "dispatch.go:73", "dispatch.go:74", "dispatch.go:73", "dispatch.go:76", "dispatch.go:77", "dispatch.go:78"],
     code := [
       .call 6 [(.var 0)] [4],
       .jz (.not (.var 4)) 4,
@@ -363,7 +445,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 5)],
       .halt] },
   { name := "Ready", nlocals := 3,
-    pos := ["dispatch.go:32", "dispatch.go:32", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:33", "dispatch.go:34", "dispatch.go:35", "dispatch.go:34", "dispatch.go:32", "dispatch.go:32", "dispatch.go:38", "dispatch.go:39"],
+    pos := ["dispatch.go:34", "dispatch.go:34", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:36", "dispatch.go:37", "dispatch.go:36", "dispatch.go:34", "dispatch.go:34", "dispatch.go:40", "dispatch.go:41"],
     code := [
       .assign 1 (.lit 0),
       .jz (.lt (.var 1) (.len (.var 0))) 12,
@@ -380,7 +462,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.lit 1)],
       .halt] },
   { name := "Blocked", nlocals := 2,
-    pos := ["dispatch.go:19", "dispatch.go:20", "dispatch.go:19", "dispatch.go:22", "dispatch.go:23"],
+    pos := ["dispatch.go:21", "dispatch.go:22", "dispatch.go:21", "dispatch.go:24", "dispatch.go:25"],
     code := [
       .jz (.not (.mul (.not (.eq (.var 0) (.lit 2))) (.not (.eq (.var 0) (.lit 3))))) 3,
       .ret [(.var 1)],
@@ -388,7 +470,7 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.mul (.not (.not (.not (.eq (.var 0) (.lit 1))))) (.not (.not (.not (.eq (.var 0) (.lit 4))))))],
       .halt] },
   { name := "Fresh", nlocals := 3,
-    pos := ["dispatch.go:50", "dispatch.go:50", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:51", "dispatch.go:52", "dispatch.go:51", "dispatch.go:50", "dispatch.go:50", "dispatch.go:55", "dispatch.go:56"],
+    pos := ["dispatch.go:52", "dispatch.go:52", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:54", "dispatch.go:53", "dispatch.go:52", "dispatch.go:52", "dispatch.go:57", "dispatch.go:58"],
     code := [
       .assign 2 (.lit 0),
       .jz (.lt (.var 2) (.len (.var 0))) 11,
@@ -425,5 +507,731 @@ def rerun.system : Conc.Sys := { main := 0, funcs := [
 /-- `//lean:always starts <= 2` (models.go:47): a condition over the states of `rerun.system`. -/
 def rerun.invariant_1 : Conc.SExpr :=
   (.le (.var 0) (.lit 2))
+
+-- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting".
+/-- The concurrent program that `replace` starts (runlock.go:27): a state machine. -/
+def replace.system : Conc.Sys := { main := 0, funcs := [
+  { name := "replace", nlocals := 11,
+    pos := ["runlock.go:28", "runlock.go:29", "runlock.go:30", "runlock.go:30", "runlock.go:31", "runlock.go:31", "runlock.go:33", "runlock.go:33", "runlock.go:34", "runlock.go:35", "runlock.go:49", "runlock.go:50", "runlock.go:50", "runlock.go:51", "runlock.go:52", "runlock.go:64", "runlock.go:65", "runlock.go:66", "runlock.go:66", "runlock.go:67", "runlock.go:66", "runlock.go:69"],
+    code := [
+      .makeMutex 1,
+      .makeWG 2,
+      .assign 3 (.lit 0),
+      .alloc 0 [(.var 3)],
+      .assign 5 (.lit 0),
+      .alloc 4 [(.var 5)],
+      .makeCtx 6 (.lit (-1)),
+      .assign 7 (.var 6),
+      .wgAdd (.var 2) (.lit 1),
+      .spawn 1 [(.var 2), (.var 6), (.var 1), (.var 4), (.var 0)],
+      .cancel (.var 7),
+      .makeCtx 8 (.lit (-1)),
+      .assign 9 (.var 8),
+      .wgAdd (.var 2) (.lit 1),
+      .spawn 3 [(.var 2), (.var 8), (.var 1), (.var 4), (.var 0)],
+      .wgWait (.var 2),
+      .cancel (.var 9),
+      .load 10 (.var 4) false,
+      .jz (.not (.eq (.var 10) (.lit 1))) 21,
+      .panic,
+      .jmp 21,
+      .ret []] },
+  { name := "func", nlocals := 9,
+    pos := ["runlock.go:37", "runlock.go:38", "runlock.go:39", "runlock.go:39", "runlock.go:38", "runlock.go:41", "runlock.go:41", "runlock.go:42", "runlock.go:41", "runlock.go:44", "runlock.go:44", "runlock.go:45", "runlock.go:45", "runlock.go:46", "runlock.go:47", "runlock.go:47"],
+    code := [
+      .call 2 [(.var 1), (.var 2)] [5],
+      .jz (.not (.var 5)) 5,
+      .wgAdd (.var 0) (.lit (-1)),
+      .ret [],
+      .jmp 5,
+      .load 6 (.var 3) false,
+      .jz (.not (.eq (.var 6) (.lit 0))) 9,
+      .panic,
+      .jmp 9,
+      .load 7 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.add (.var 7) (.lit 1))) false,
+      .load 8 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.sub (.var 8) (.lit 1))) false,
+      .unlock (.var 2),
+      .wgAdd (.var 0) (.lit (-1)),
+      .ret []] },
+  { name := "Enter", nlocals := 3,
+    pos := ["runlock.go:13", "runlock.go:14", "runlock.go:14", "runlock.go:15", "runlock.go:16", "runlock.go:14", "runlock.go:18", "runlock.go:19"],
+    code := [
+      .lock (.var 1),
+      .ctxErr 2 (.var 0),
+      .jz (.not (.eq (.var 2) (.lit 0))) 6,
+      .unlock (.var 1),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "func", nlocals := 9,
+    pos := ["runlock.go:54", "runlock.go:55", "runlock.go:56", "runlock.go:56", "runlock.go:55", "runlock.go:58", "runlock.go:58", "runlock.go:59", "runlock.go:59", "runlock.go:60", "runlock.go:60", "runlock.go:61", "runlock.go:62", "runlock.go:62"],
+    code := [
+      .call 2 [(.var 1), (.var 2)] [5],
+      .jz (.not (.var 5)) 5,
+      .wgAdd (.var 0) (.lit (-1)),
+      .ret [],
+      .jmp 5,
+      .assign 6 (.lit 1),
+      .store (.var 3) (.var 6) false,
+      .load 7 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.add (.var 7) (.lit 1))) false,
+      .load 8 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.sub (.var 8) (.lit 1))) false,
+      .unlock (.var 2),
+      .wgAdd (.var 0) (.lit (-1)),
+      .ret []] }] }
+
+/-- `//lean:always active <= 1` (runlock.go:26): a condition over the states of `replace.system`. -/
+def replace.invariant_1 : Conc.SExpr :=
+  (.le (.cell (.var 0)) (.lit 1))
+
+-- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled".
+/-- The concurrent program that `chain` starts (workflows.go:38): a state machine. -/
+def chain.system : Conc.Sys := { main := 0, funcs := [
+  { name := "chain", nlocals := 36,
+    pos := ["workflows.go:39", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:40", "workflows.go:41", "workflows.go:41", "workflows.go:42", "workflows.go:43", "workflows.go:43", "workflows.go:44", "workflows.go:46", "workflows.go:47", "workflows.go:48", "workflows.go:49", "workflows.go:50", "workflows.go:51", "workflows.go:52", "workflows.go:52", "workflows.go:54", "workflows.go:54", "workflows.go:58", "workflows.go:58", "workflows.go:51", "workflows.go:53", "workflows.go:53", "workflows.go:52", "workflows.go:55", "workflows.go:56", "workflows.go:57", "workflows.go:54", "workflows.go:59", "workflows.go:60", "workflows.go:60", "workflows.go:61", "workflows.go:62", "workflows.go:63", "workflows.go:64", "workflows.go:65", "workflows.go:60", "workflows.go:58", "workflows.go:49", "workflows.go:69", "workflows.go:70", "workflows.go:72", "workflows.go:73", "workflows.go:74", "workflows.go:75", "workflows.go:74", "workflows.go:77"],
+    code := [
+      .makeChan 0 6,
+      .makeRWMutex 1,
+      .alloc 7 [(.lit 0), (.lit 0), (.lit 0), (.lit 0), (.lit 0)],
+      .assign 2 (.add (.var 7) (.lit 0)),
+      .assign 3 (.add (.var 7) (.lit 1)),
+      .assign 4 (.add (.var 7) (.lit 2)),
+      .assign 5 (.add (.var 7) (.lit 3)),
+      .assign 6 (.add (.var 7) (.lit 4)),
+      .makeRWMutex 8,
+      .alloc 14 [(.lit 0), (.lit 0), (.lit 0), (.lit 0), (.lit 0)],
+      .assign 9 (.add (.var 14) (.lit 0)),
+      .assign 10 (.add (.var 14) (.lit 1)),
+      .assign 11 (.add (.var 14) (.lit 2)),
+      .assign 12 (.add (.var 14) (.lit 3)),
+      .assign 13 (.add (.var 14) (.lit 4)),
+      .makeMutex 15,
+      .makeMutex 16,
+      .makeWG 17,
+      .makeCtx 18 (.lit (-1)),
+      .assign 19 (.var 18),
+      .send (.var 0) (.lit 1),
+      .assign 20 (.snoc .nil (.lit 0)),
+      .assign 21 (.lit 0),
+      .assign 22 (.lit 0),
+      .jz (.not (.var 22)) 52,
+      .recv (.var 0) 23 24,
+      .assign 25 (.var 23),
+      .jz (.eq (.var 25) (.lit 0)) 29,
+      .jmp 34,
+      .jz (.eq (.var 25) (.lit 1)) 31,
+      .jmp 37,
+      .jz (.eq (.var 25) (.lit 2)) 33,
+      .jmp 41,
+      .jmp 51,
+      .call 3 [(.var 8), (.var 9), (.var 10), (.var 11), (.var 12), (.var 13)] [26],
+      .call 1 [(.snoc .nil (.snoc (.snoc (.snoc .nil (.var 26)) (.lit 1)) (.lit 6)))] [22],
+      .jmp 51,
+      .call 4 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [27],
+      .wgAdd (.var 17) (.lit 1),
+      .spawn 5 [(.var 18), (.var 17), (.var 15), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 27), (.var 0), (.lit 2)],
+      .jmp 51,
+      .call 8 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [28, 29],
+      .call 9 [(.snoc .nil (.snoc (.snoc (.snoc .nil (.var 28)) (.var 29)) (.lit 1))), (.var 20), (.not (.eq (.var 21) (.lit 0))), (.lit 1)] [30],
+      .jz (.var 30) 50,
+      .assign 20 (.snoc .nil (.var 29)),
+      .assign 21 (.wrap 64 true (.add (.var 21) (.lit 1))),
+      .call 4 [(.var 8), (.var 9), (.var 10), (.var 11), (.var 12), (.var 13)] [31],
+      .wgAdd (.var 17) (.lit 1),
+      .spawn 5 [(.var 18), (.var 17), (.var 16), (.var 8), (.var 9), (.var 10), (.var 11), (.var 12), (.var 13), (.var 31), (.var 0), (.lit 0)],
+      .jmp 50,
+      .jmp 51,
+      .jmp 24,
+      .cancel (.var 19),
+      .wgWait (.var 17),
+      .call 8 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [32, 33],
+      .call 8 [(.var 8), (.var 9), (.var 10), (.var 11), (.var 12), (.var 13)] [34, 35],
+      .jz (.not (.mul (.not (.not (.mul (.not (.not (.eq (.var 32) (.lit 1)))) (.not (.not (.eq (.var 34) (.lit 1))))))) (.not (.not (.eq (.var 21) (.lit 1)))))) 59,
+      .panic,
+      .jmp 59,
+      .ret []] },
+  { name := "Finished", nlocals := 4,
+    pos := ["completion.go:57", "completion.go:57", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:59", "completion.go:58", "completion.go:57", "completion.go:57", "completion.go:62", "completion.go:63"],
+    code := [
+      .assign 1 (.lit 0),
+      .jz (.lt (.var 1) (.len (.var 0))) 15,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 4,
+      .panic,
+      .assign 2 (.not (.not (.eq (.index (.index (.var 0) (.var 1)) (.lit 2)) (.lit 7)))),
+      .jz (.not (.var 2)) 10,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 8,
+      .panic,
+      .call 2 [(.index (.var 0) (.var 1))] [3],
+      .assign 2 (.not (.not (.not (.var 3)))),
+      .jz (.var 2) 13,
+      .ret [(.lit 0)],
+      .jmp 13,
+      .assign 1 (.wrap 64 true (.add (.var 1) (.lit 1))),
+      .jmp 1,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Complete", nlocals := 2,
+    pos := ["completion.go:24", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:24", "completion.go:26", "completion.go:25", "completion.go:28", "completion.go:27", "completion.go:30", "completion.go:29", "completion.go:32"],
+    code := [
+      .assign 1 (.index (.var 0) (.lit 0)),
+      .jz (.eq (.var 1) (.lit 1)) 3,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 4)) 5,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 2)) 7,
+      .jmp 12,
+      .jz (.eq (.var 1) (.lit 3)) 9,
+      .jmp 12,
+      .jmp 14,
+      .ret [(.lit 1)],
+      .jmp 16,
+      .ret [(.not (.index (.var 0) (.lit 1)))],
+      .jmp 16,
+      .ret [(.lit 0)],
+      .jmp 16,
+      .halt] },
+  { name := "Result", nlocals := 11,
+    pos := ["status.go:60", "status.go:61", "status.go:61", "status.go:62", "status.go:62", "status.go:62", "status.go:63", "status.go:63", "status.go:63", "status.go:62", "status.go:65", "status.go:65", "status.go:65", "status.go:65", "status.go:66"],
+    code := [
+      .rlock (.var 0),
+      .assign 6 (.var 0),
+      .assign 7 (.lit 1),
+      .load 8 (.var 5) false,
+      .load 9 (.var 4) false,
+      .jz (.not (.eq (.var 8) (.var 9))) 10,
+      .jz (.var 7) 8,
+      .runlock (.var 6),
+      .ret [(.lit 5)],
+      .jmp 10,
+      .load 10 (.var 1) false,
+      .jz (.var 7) 13,
+      .runlock (.var 6),
+      .ret [(.var 10)],
+      .halt] },
+  { name := "Begin", nlocals := 9,
+    pos := ["status.go:24", "status.go:25", "status.go:25", "status.go:26", "status.go:26", "status.go:27", "status.go:28", "status.go:29"],
+    code := [
+      .rwLock (.var 0),
+      .load 6 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.add (.var 6) (.lit 1))) false,
+      .load 8 (.var 4) false,
+      .assign 7 (.var 8),
+      .rwUnlock (.var 0),
+      .ret [(.var 7)],
+      .halt] },
+  { name := "runJob", nlocals := 14,
+    pos := ["workflows.go:16", "workflows.go:17", "workflows.go:18", "workflows.go:19", "workflows.go:19", "workflows.go:20", "workflows.go:19", "workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:23", "workflows.go:27", "workflows.go:28", "workflows.go:17", "workflows.go:30", "workflows.go:31", "workflows.go:32"],
+    code := [
+      .call 6 [(.var 0), (.var 2)] [12],
+      .jz (.var 12) 14,
+      .call 7 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 5), (.lit 0), (.lit 0)] [],
+      .ctxErr 13 (.var 0),
+      .jz (.not (.eq (.var 13) (.lit 0))) 7,
+      .call 7 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 8), (.lit 0), (.lit 0)] [],
+      .jmp 11,
+      .call 7 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 1), (.lit 0), (.lit 1)] [],
+      .jz (.not (.eq (.var 11) (.lit 0))) 11,
+      .send (.var 10) (.var 11),
+      .jmp 11,
+      .send (.var 10) (.lit 0),
+      .unlock (.var 2),
+      .jmp 14,
+      .wgAdd (.var 1) (.lit (-1)),
+      .send (.var 10) (.lit 0),
+      .ret []] },
+  { name := "Enter", nlocals := 3,
+    pos := ["runlock.go:13", "runlock.go:14", "runlock.go:14", "runlock.go:15", "runlock.go:16", "runlock.go:14", "runlock.go:18", "runlock.go:19"],
+    code := [
+      .lock (.var 1),
+      .ctxErr 2 (.var 0),
+      .jz (.not (.eq (.var 2) (.lit 0))) 6,
+      .unlock (.var 1),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Update", nlocals := 15,
+    pos := ["status.go:34", "status.go:35", "status.go:35", "status.go:36", "status.go:37", "status.go:35", "status.go:39", "status.go:39", "status.go:40", "status.go:40", "status.go:41", "status.go:41", "status.go:44", "status.go:45", "status.go:45", "status.go:44", "status.go:47", "status.go:48", "status.go:49"],
+    code := [
+      .rwLock (.var 0),
+      .load 10 (.var 5) false,
+      .jz (.lt (.var 6) (.var 10)) 6,
+      .rwUnlock (.var 0),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .assign 11 (.var 6),
+      .store (.var 5) (.var 11) false,
+      .assign 12 (.var 7),
+      .store (.var 1) (.var 12) false,
+      .assign 13 (.var 8),
+      .store (.var 2) (.var 13) false,
+      .jz (.var 9) 16,
+      .load 14 (.var 3) false,
+      .store (.var 3) (.wrap 64 true (.add (.var 14) (.lit 1))) false,
+      .jmp 16,
+      .rwUnlock (.var 0),
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Snapshot", nlocals := 10,
+    pos := ["status.go:52", "status.go:53", "status.go:53", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:55"],
+    code := [
+      .rlock (.var 0),
+      .assign 6 (.var 0),
+      .assign 7 (.lit 1),
+      .load 8 (.var 1) false,
+      .load 9 (.var 3) false,
+      .jz (.var 7) 7,
+      .runlock (.var 6),
+      .ret [(.var 8), (.var 9)],
+      .halt] },
+  { name := "Start", nlocals := 6,
+    pos := ["dispatch.go:69", "dispatch.go:70", "dispatch.go:71", "dispatch.go:70", "dispatch.go:73", "dispatch.go:74", "dispatch.go:73", "dispatch.go:76", "dispatch.go:77", "dispatch.go:78"],
+    code := [
+      .call 10 [(.var 0)] [4],
+      .jz (.not (.var 4)) 4,
+      .ret [(.lit 0)],
+      .jmp 4,
+      .jz (.not (.mul (.not (.not (.var 3))) (.not (.not (.var 2))))) 7,
+      .ret [(.lit 1)],
+      .jmp 7,
+      .call 12 [(.var 0), (.var 1)] [5],
+      .ret [(.var 5)],
+      .halt] },
+  { name := "Ready", nlocals := 3,
+    pos := ["dispatch.go:34", "dispatch.go:34", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:35", "dispatch.go:36", "dispatch.go:37", "dispatch.go:36", "dispatch.go:34", "dispatch.go:34", "dispatch.go:40", "dispatch.go:41"],
+    code := [
+      .assign 1 (.lit 0),
+      .jz (.lt (.var 1) (.len (.var 0))) 12,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 4,
+      .panic,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 6,
+      .panic,
+      .call 11 [(.index (.index (.var 0) (.var 1)) (.lit 0)), (.index (.index (.var 0) (.var 1)) (.lit 2))] [2],
+      .jz (.var 2) 10,
+      .ret [(.lit 0)],
+      .jmp 10,
+      .assign 1 (.wrap 64 true (.add (.var 1) (.lit 1))),
+      .jmp 1,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Blocked", nlocals := 2,
+    pos := ["dispatch.go:21", "dispatch.go:22", "dispatch.go:21", "dispatch.go:24", "dispatch.go:25"],
+    code := [
+      .jz (.not (.mul (.not (.eq (.var 0) (.lit 2))) (.not (.eq (.var 0) (.lit 3))))) 3,
+      .ret [(.var 1)],
+      .jmp 3,
+      .ret [(.mul (.not (.not (.not (.eq (.var 0) (.lit 1))))) (.not (.not (.not (.eq (.var 0) (.lit 4))))))],
+      .halt] },
+  { name := "Fresh", nlocals := 3,
+    pos := ["dispatch.go:52", "dispatch.go:52", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:53", "dispatch.go:54", "dispatch.go:53", "dispatch.go:52", "dispatch.go:52", "dispatch.go:57", "dispatch.go:58"],
+    code := [
+      .assign 2 (.lit 0),
+      .jz (.lt (.var 2) (.len (.var 0))) 11,
+      .jz (.not (.mul (.le (.lit 0) (.var 2)) (.lt (.var 2) (.len (.var 0))))) 4,
+      .panic,
+      .jz (.not (.mul (.le (.lit 0) (.var 2)) (.lt (.var 2) (.len (.var 1))))) 6,
+      .panic,
+      .jz (.lt (.index (.var 1) (.var 2)) (.index (.index (.var 0) (.var 2)) (.lit 1))) 9,
+      .ret [(.lit 1)],
+      .jmp 9,
+      .assign 2 (.wrap 64 true (.add (.var 2) (.lit 1))),
+      .jmp 1,
+      .ret [(.lit 0)],
+      .halt] }] }
+
+-- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
+/-- The concurrent program that `changeAtExit` starts (workflows.go:84): a state machine. -/
+def changeAtExit.system : Conc.Sys := { main := 0, funcs := [
+  { name := "changeAtExit", nlocals := 21,
+    pos := ["workflows.go:85", "workflows.go:86", "workflows.go:86", "workflows.go:86", "workflows.go:86", "workflows.go:86", "workflows.go:86", "workflows.go:86", "workflows.go:87", "workflows.go:88", "workflows.go:89", "workflows.go:89", "workflows.go:90", "workflows.go:90", "workflows.go:92", "workflows.go:93", "workflows.go:94", "workflows.go:95", "workflows.go:97", "workflows.go:98", "workflows.go:99", "workflows.go:100", "workflows.go:101", "workflows.go:101", "workflows.go:103", "workflows.go:103", "workflows.go:100", "workflows.go:102", "workflows.go:102", "workflows.go:101", "workflows.go:104", "workflows.go:105", "workflows.go:106", "workflows.go:107", "workflows.go:103", "workflows.go:98", "workflows.go:111", "workflows.go:111", "workflows.go:112", "workflows.go:111", "workflows.go:114", "workflows.go:115", "workflows.go:116", "workflows.go:117"],
+    code := [
+      .makeChan 0 6,
+      .makeRWMutex 1,
+      .alloc 7 [(.lit 0), (.lit 0), (.lit 0), (.lit 0), (.lit 0)],
+      .assign 2 (.add (.var 7) (.lit 0)),
+      .assign 3 (.add (.var 7) (.lit 1)),
+      .assign 4 (.add (.var 7) (.lit 2)),
+      .assign 5 (.add (.var 7) (.lit 3)),
+      .assign 6 (.add (.var 7) (.lit 4)),
+      .makeMutex 8,
+      .makeWG 9,
+      .makeCtx 10 (.lit (-1)),
+      .assign 11 (.var 10),
+      .makeCtx 12 (.lit (-1)),
+      .assign 13 (.var 12),
+      .call 1 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [14],
+      .wgAdd (.var 9) (.lit 1),
+      .spawn 2 [(.var 10), (.var 9), (.var 8), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 14), (.var 0), (.lit 0)],
+      .spawn 5 [(.var 0)],
+      .assign 15 (.lit 0),
+      .jz (.not (.var 15)) 36,
+      .recv (.var 0) 16 17,
+      .assign 18 (.var 16),
+      .jz (.eq (.var 18) (.lit 0)) 24,
+      .jmp 27,
+      .jz (.eq (.var 18) (.lit 1)) 26,
+      .jmp 30,
+      .jmp 35,
+      .call 8 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [19],
+      .call 6 [(.snoc .nil (.snoc (.snoc (.snoc .nil (.var 19)) (.lit 1)) (.lit 6)))] [15],
+      .jmp 35,
+      .cancel (.var 11),
+      .call 1 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [14],
+      .wgAdd (.var 9) (.lit 1),
+      .spawn 2 [(.var 12), (.var 9), (.var 8), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 14), (.var 0), (.lit 0)],
+      .jmp 35,
+      .jmp 19,
+      .call 4 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.wrap 64 true (.sub (.var 14) (.lit 1))), (.lit 9), (.lit 0), (.lit 0)] [20],
+      .jz (.var 20) 40,
+      .panic,
+      .jmp 40,
+      .cancel (.var 11),
+      .cancel (.var 13),
+      .wgWait (.var 9),
+      .ret []] },
+  { name := "Begin", nlocals := 9,
+    pos := ["status.go:24", "status.go:25", "status.go:25", "status.go:26", "status.go:26", "status.go:27", "status.go:28", "status.go:29"],
+    code := [
+      .rwLock (.var 0),
+      .load 6 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.add (.var 6) (.lit 1))) false,
+      .load 8 (.var 4) false,
+      .assign 7 (.var 8),
+      .rwUnlock (.var 0),
+      .ret [(.var 7)],
+      .halt] },
+  { name := "runJob", nlocals := 14,
+    pos := ["workflows.go:16", "workflows.go:17", "workflows.go:18", "workflows.go:19", "workflows.go:19", "workflows.go:20", "workflows.go:19", "workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:23", "workflows.go:27", "workflows.go:28", "workflows.go:17", "workflows.go:30", "workflows.go:31", "workflows.go:32"],
+    code := [
+      .call 3 [(.var 0), (.var 2)] [12],
+      .jz (.var 12) 14,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 5), (.lit 0), (.lit 0)] [],
+      .ctxErr 13 (.var 0),
+      .jz (.not (.eq (.var 13) (.lit 0))) 7,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 8), (.lit 0), (.lit 0)] [],
+      .jmp 11,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 1), (.lit 0), (.lit 1)] [],
+      .jz (.not (.eq (.var 11) (.lit 0))) 11,
+      .send (.var 10) (.var 11),
+      .jmp 11,
+      .send (.var 10) (.lit 0),
+      .unlock (.var 2),
+      .jmp 14,
+      .wgAdd (.var 1) (.lit (-1)),
+      .send (.var 10) (.lit 0),
+      .ret []] },
+  { name := "Enter", nlocals := 3,
+    pos := ["runlock.go:13", "runlock.go:14", "runlock.go:14", "runlock.go:15", "runlock.go:16", "runlock.go:14", "runlock.go:18", "runlock.go:19"],
+    code := [
+      .lock (.var 1),
+      .ctxErr 2 (.var 0),
+      .jz (.not (.eq (.var 2) (.lit 0))) 6,
+      .unlock (.var 1),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Update", nlocals := 15,
+    pos := ["status.go:34", "status.go:35", "status.go:35", "status.go:36", "status.go:37", "status.go:35", "status.go:39", "status.go:39", "status.go:40", "status.go:40", "status.go:41", "status.go:41", "status.go:44", "status.go:45", "status.go:45", "status.go:44", "status.go:47", "status.go:48", "status.go:49"],
+    code := [
+      .rwLock (.var 0),
+      .load 10 (.var 5) false,
+      .jz (.lt (.var 6) (.var 10)) 6,
+      .rwUnlock (.var 0),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .assign 11 (.var 6),
+      .store (.var 5) (.var 11) false,
+      .assign 12 (.var 7),
+      .store (.var 1) (.var 12) false,
+      .assign 13 (.var 8),
+      .store (.var 2) (.var 13) false,
+      .jz (.var 9) 16,
+      .load 14 (.var 3) false,
+      .store (.var 3) (.wrap 64 true (.add (.var 14) (.lit 1))) false,
+      .jmp 16,
+      .rwUnlock (.var 0),
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "func", nlocals := 1,
+    pos := ["workflows.go:95", "workflows.go:95"],
+    code := [
+      .send (.var 0) (.lit 1),
+      .ret []] },
+  { name := "Finished", nlocals := 4,
+    pos := ["completion.go:57", "completion.go:57", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:59", "completion.go:58", "completion.go:57", "completion.go:57", "completion.go:62", "completion.go:63"],
+    code := [
+      .assign 1 (.lit 0),
+      .jz (.lt (.var 1) (.len (.var 0))) 15,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 4,
+      .panic,
+      .assign 2 (.not (.not (.eq (.index (.index (.var 0) (.var 1)) (.lit 2)) (.lit 7)))),
+      .jz (.not (.var 2)) 10,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 8,
+      .panic,
+      .call 7 [(.index (.var 0) (.var 1))] [3],
+      .assign 2 (.not (.not (.not (.var 3)))),
+      .jz (.var 2) 13,
+      .ret [(.lit 0)],
+      .jmp 13,
+      .assign 1 (.wrap 64 true (.add (.var 1) (.lit 1))),
+      .jmp 1,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Complete", nlocals := 2,
+    pos := ["completion.go:24", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:24", "completion.go:26", "completion.go:25", "completion.go:28", "completion.go:27", "completion.go:30", "completion.go:29", "completion.go:32"],
+    code := [
+      .assign 1 (.index (.var 0) (.lit 0)),
+      .jz (.eq (.var 1) (.lit 1)) 3,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 4)) 5,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 2)) 7,
+      .jmp 12,
+      .jz (.eq (.var 1) (.lit 3)) 9,
+      .jmp 12,
+      .jmp 14,
+      .ret [(.lit 1)],
+      .jmp 16,
+      .ret [(.not (.index (.var 0) (.lit 1)))],
+      .jmp 16,
+      .ret [(.lit 0)],
+      .jmp 16,
+      .halt] },
+  { name := "Result", nlocals := 11,
+    pos := ["status.go:60", "status.go:61", "status.go:61", "status.go:62", "status.go:62", "status.go:62", "status.go:63", "status.go:63", "status.go:63", "status.go:62", "status.go:65", "status.go:65", "status.go:65", "status.go:65", "status.go:66"],
+    code := [
+      .rlock (.var 0),
+      .assign 6 (.var 0),
+      .assign 7 (.lit 1),
+      .load 8 (.var 5) false,
+      .load 9 (.var 4) false,
+      .jz (.not (.eq (.var 8) (.var 9))) 10,
+      .jz (.var 7) 8,
+      .runlock (.var 6),
+      .ret [(.lit 5)],
+      .jmp 10,
+      .load 10 (.var 1) false,
+      .jz (.var 7) 13,
+      .runlock (.var 6),
+      .ret [(.var 10)],
+      .halt] }] }
+
+-- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
+/-- The concurrent program that `failure` starts (workflows.go:124): a state machine. -/
+def failure.system : Conc.Sys := { main := 0, funcs := [
+  { name := "failure", nlocals := 26,
+    pos := ["workflows.go:125", "workflows.go:126", "workflows.go:126", "workflows.go:126", "workflows.go:126", "workflows.go:126", "workflows.go:126", "workflows.go:126", "workflows.go:127", "workflows.go:128", "workflows.go:129", "workflows.go:129", "workflows.go:130", "workflows.go:130", "workflows.go:132", "workflows.go:133", "workflows.go:134", "workflows.go:135", "workflows.go:137", "workflows.go:138", "workflows.go:139", "workflows.go:140", "workflows.go:141", "workflows.go:141", "workflows.go:144", "workflows.go:144", "workflows.go:140", "workflows.go:142", "workflows.go:142", "workflows.go:143", "workflows.go:143", "workflows.go:143", "workflows.go:143", "workflows.go:143", "workflows.go:143", "workflows.go:141", "workflows.go:145", "workflows.go:146", "workflows.go:147", "workflows.go:148", "workflows.go:144", "workflows.go:138", "workflows.go:151", "workflows.go:152", "workflows.go:153", "workflows.go:155", "workflows.go:156", "workflows.go:157", "workflows.go:156", "workflows.go:159"],
+    code := [
+      .makeChan 0 6,
+      .makeRWMutex 1,
+      .alloc 7 [(.lit 0), (.lit 0), (.lit 0), (.lit 0), (.lit 0)],
+      .assign 2 (.add (.var 7) (.lit 0)),
+      .assign 3 (.add (.var 7) (.lit 1)),
+      .assign 4 (.add (.var 7) (.lit 2)),
+      .assign 5 (.add (.var 7) (.lit 3)),
+      .assign 6 (.add (.var 7) (.lit 4)),
+      .makeMutex 8,
+      .makeWG 9,
+      .makeCtx 10 (.lit (-1)),
+      .assign 11 (.var 10),
+      .makeCtx 12 (.lit (-1)),
+      .assign 13 (.var 12),
+      .call 1 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [14],
+      .wgAdd (.var 9) (.lit 1),
+      .spawn 2 [(.var 10), (.var 9), (.var 8), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 14), (.var 0)],
+      .spawn 5 [(.var 0)],
+      .assign 15 (.lit 0),
+      .jz (.not (.var 15)) 42,
+      .recv (.var 0) 16 17,
+      .assign 18 (.var 16),
+      .jz (.eq (.var 18) (.lit 0)) 24,
+      .jmp 27,
+      .jz (.eq (.var 18) (.lit 1)) 26,
+      .jmp 36,
+      .jmp 41,
+      .call 6 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [20],
+      .assign 19 (.snoc (.snoc (.snoc .nil (.var 20)) (.lit 1)) (.lit 6)),
+      .call 7 [(.var 19)] [21],
+      .assign 22 (.not (.not (.var 21))),
+      .jz (.not (.var 22)) 34,
+      .call 8 [(.snoc .nil (.var 19))] [23],
+      .assign 22 (.not (.not (.var 23))),
+      .assign 15 (.var 22),
+      .jmp 41,
+      .cancel (.var 11),
+      .call 1 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [14],
+      .wgAdd (.var 9) (.lit 1),
+      .spawn 10 [(.var 12), (.var 9), (.var 8), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 14), (.var 0), (.lit 0)],
+      .jmp 41,
+      .jmp 19,
+      .cancel (.var 11),
+      .cancel (.var 13),
+      .wgWait (.var 9),
+      .call 11 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6)] [24, 25],
+      .jz (.not (.mul (.not (.mul (.not (.not (.eq (.var 14) (.lit 1)))) (.not (.not (.not (.eq (.var 24) (.lit 9))))))) (.not (.mul (.not (.not (.eq (.var 14) (.lit 2)))) (.not (.not (.not (.eq (.var 24) (.lit 1))))))))) 49,
+      .panic,
+      .jmp 49,
+      .ret []] },
+  { name := "Begin", nlocals := 9,
+    pos := ["status.go:24", "status.go:25", "status.go:25", "status.go:26", "status.go:26", "status.go:27", "status.go:28", "status.go:29"],
+    code := [
+      .rwLock (.var 0),
+      .load 6 (.var 4) false,
+      .store (.var 4) (.wrap 64 true (.add (.var 6) (.lit 1))) false,
+      .load 8 (.var 4) false,
+      .assign 7 (.var 8),
+      .rwUnlock (.var 0),
+      .ret [(.var 7)],
+      .halt] },
+  { name := "runFailure", nlocals := 12,
+    pos := ["workflows.go:163", "workflows.go:164", "workflows.go:165", "workflows.go:166", "workflows.go:167", "workflows.go:164", "workflows.go:169", "workflows.go:170", "workflows.go:171"],
+    code := [
+      .call 3 [(.var 0), (.var 2)] [11],
+      .jz (.var 11) 6,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 9), (.lit 0), (.lit 0)] [],
+      .send (.var 10) (.lit 0),
+      .unlock (.var 2),
+      .jmp 6,
+      .wgAdd (.var 1) (.lit (-1)),
+      .send (.var 10) (.lit 0),
+      .ret []] },
+  { name := "Enter", nlocals := 3,
+    pos := ["runlock.go:13", "runlock.go:14", "runlock.go:14", "runlock.go:15", "runlock.go:16", "runlock.go:14", "runlock.go:18", "runlock.go:19"],
+    code := [
+      .lock (.var 1),
+      .ctxErr 2 (.var 0),
+      .jz (.not (.eq (.var 2) (.lit 0))) 6,
+      .unlock (.var 1),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Update", nlocals := 15,
+    pos := ["status.go:34", "status.go:35", "status.go:35", "status.go:36", "status.go:37", "status.go:35", "status.go:39", "status.go:39", "status.go:40", "status.go:40", "status.go:41", "status.go:41", "status.go:44", "status.go:45", "status.go:45", "status.go:44", "status.go:47", "status.go:48", "status.go:49"],
+    code := [
+      .rwLock (.var 0),
+      .load 10 (.var 5) false,
+      .jz (.lt (.var 6) (.var 10)) 6,
+      .rwUnlock (.var 0),
+      .ret [(.lit 0)],
+      .jmp 6,
+      .assign 11 (.var 6),
+      .store (.var 5) (.var 11) false,
+      .assign 12 (.var 7),
+      .store (.var 1) (.var 12) false,
+      .assign 13 (.var 8),
+      .store (.var 2) (.var 13) false,
+      .jz (.var 9) 16,
+      .load 14 (.var 3) false,
+      .store (.var 3) (.wrap 64 true (.add (.var 14) (.lit 1))) false,
+      .jmp 16,
+      .rwUnlock (.var 0),
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "func", nlocals := 1,
+    pos := ["workflows.go:135", "workflows.go:135"],
+    code := [
+      .send (.var 0) (.lit 1),
+      .ret []] },
+  { name := "Result", nlocals := 11,
+    pos := ["status.go:60", "status.go:61", "status.go:61", "status.go:62", "status.go:62", "status.go:62", "status.go:63", "status.go:63", "status.go:63", "status.go:62", "status.go:65", "status.go:65", "status.go:65", "status.go:65", "status.go:66"],
+    code := [
+      .rlock (.var 0),
+      .assign 6 (.var 0),
+      .assign 7 (.lit 1),
+      .load 8 (.var 5) false,
+      .load 9 (.var 4) false,
+      .jz (.not (.eq (.var 8) (.var 9))) 10,
+      .jz (.var 7) 8,
+      .runlock (.var 6),
+      .ret [(.lit 5)],
+      .jmp 10,
+      .load 10 (.var 1) false,
+      .jz (.var 7) 13,
+      .runlock (.var 6),
+      .ret [(.var 10)],
+      .halt] },
+  { name := "Fatal", nlocals := 1,
+    pos := ["completion.go:15", "completion.go:16"],
+    code := [
+      .ret [(.mul (.not (.not (.eq (.index (.var 0) (.lit 0)) (.lit 9)))) (.not (.not (.eq (.index (.var 0) (.lit 2)) (.lit 6)))))],
+      .halt] },
+  { name := "Finished", nlocals := 4,
+    pos := ["completion.go:57", "completion.go:57", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:58", "completion.go:59", "completion.go:58", "completion.go:57", "completion.go:57", "completion.go:62", "completion.go:63"],
+    code := [
+      .assign 1 (.lit 0),
+      .jz (.lt (.var 1) (.len (.var 0))) 15,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 4,
+      .panic,
+      .assign 2 (.not (.not (.eq (.index (.index (.var 0) (.var 1)) (.lit 2)) (.lit 7)))),
+      .jz (.not (.var 2)) 10,
+      .jz (.not (.mul (.le (.lit 0) (.var 1)) (.lt (.var 1) (.len (.var 0))))) 8,
+      .panic,
+      .call 9 [(.index (.var 0) (.var 1))] [3],
+      .assign 2 (.not (.not (.not (.var 3)))),
+      .jz (.var 2) 13,
+      .ret [(.lit 0)],
+      .jmp 13,
+      .assign 1 (.wrap 64 true (.add (.var 1) (.lit 1))),
+      .jmp 1,
+      .ret [(.lit 1)],
+      .halt] },
+  { name := "Complete", nlocals := 2,
+    pos := ["completion.go:24", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:25", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:27", "completion.go:24", "completion.go:26", "completion.go:25", "completion.go:28", "completion.go:27", "completion.go:30", "completion.go:29", "completion.go:32"],
+    code := [
+      .assign 1 (.index (.var 0) (.lit 0)),
+      .jz (.eq (.var 1) (.lit 1)) 3,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 4)) 5,
+      .jmp 10,
+      .jz (.eq (.var 1) (.lit 2)) 7,
+      .jmp 12,
+      .jz (.eq (.var 1) (.lit 3)) 9,
+      .jmp 12,
+      .jmp 14,
+      .ret [(.lit 1)],
+      .jmp 16,
+      .ret [(.not (.index (.var 0) (.lit 1)))],
+      .jmp 16,
+      .ret [(.lit 0)],
+      .jmp 16,
+      .halt] },
+  { name := "runJob", nlocals := 14,
+    pos := ["workflows.go:16", "workflows.go:17", "workflows.go:18", "workflows.go:19", "workflows.go:19", "workflows.go:20", "workflows.go:19", "workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:23", "workflows.go:27", "workflows.go:28", "workflows.go:17", "workflows.go:30", "workflows.go:31", "workflows.go:32"],
+    code := [
+      .call 3 [(.var 0), (.var 2)] [12],
+      .jz (.var 12) 14,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 5), (.lit 0), (.lit 0)] [],
+      .ctxErr 13 (.var 0),
+      .jz (.not (.eq (.var 13) (.lit 0))) 7,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 8), (.lit 0), (.lit 0)] [],
+      .jmp 11,
+      .call 4 [(.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.var 8), (.var 9), (.lit 1), (.lit 0), (.lit 1)] [],
+      .jz (.not (.eq (.var 11) (.lit 0))) 11,
+      .send (.var 10) (.var 11),
+      .jmp 11,
+      .send (.var 10) (.lit 0),
+      .unlock (.var 2),
+      .jmp 14,
+      .wgAdd (.var 1) (.lit (-1)),
+      .send (.var 10) (.lit 0),
+      .ret []] },
+  { name := "Snapshot", nlocals := 10,
+    pos := ["status.go:52", "status.go:53", "status.go:53", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:55"],
+    code := [
+      .rlock (.var 0),
+      .assign 6 (.var 0),
+      .assign 7 (.lit 1),
+      .load 8 (.var 1) false,
+      .load 9 (.var 3) false,
+      .jz (.var 7) 7,
+      .runlock (.var 6),
+      .ret [(.var 8), (.var 9)],
+      .halt] }] }
 
 end internal.verified.dispatch

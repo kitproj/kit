@@ -20,10 +20,8 @@ import (
 	"github.com/kitproj/kit/internal/proc"
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/util"
-	"github.com/kitproj/kit/internal/verified/completion"
 	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/kitproj/kit/internal/verified/hook"
-	"github.com/kitproj/kit/internal/verified/runlock"
 	"github.com/kitproj/kit/internal/verified/shutdown"
 	"github.com/pkg/browser"
 	"k8s.io/utils/strings/slices"
@@ -273,32 +271,32 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 			// if we get the poison pill, we should see if any job tasks are failed, if so we must exist
 			// if all jobs are either succeeded or skipped, we can exit
 			case struct{}:
-				tasks := make(map[string]completion.Task, len(subgraph.Nodes))
+				tasks := make(map[string]dispatch.Task, len(subgraph.Nodes))
 				for _, node := range subgraph.Nodes {
-					task := completion.Task{
+					task := dispatch.Task{
 						Phase:   node.Status.Result(),
 						IsJob:   node.Task.GetType() != types.TaskTypeService,
 						Restart: node.Task.GetRestartPolicy(),
 					}
 					tasks[node.Name] = task
 					// Check if task should cause immediate exit
-					if completion.Fatal(task) {
+					if dispatch.Fatal(task) {
 						logger.Printf("🚫 exiting because task %q failed and should not be restarted", node.Name)
 						cancel()
 					}
 				}
-				requested := make([]completion.Task, 0, len(taskNames))
+				requested := make([]dispatch.Task, 0, len(taskNames))
 				for _, x := range taskNames {
 					requested = append(requested, tasks[x])
 				}
 
-				if completion.Finished(requested) {
+				if dispatch.Finished(requested) {
 					logger.Println("✅ exiting because all requested tasks completed and none should be restarted")
 					graphCompleted = true
 					setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 					ringTerminalBell()
 					cancel()
-				} else if completion.AllComplete(requested) {
+				} else if dispatch.AllComplete(requested) {
 					if !allRunning {
 						allRunning = true
 						logger.Println("🔵 all requested tasks are running:")
@@ -374,7 +372,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					defer wg.Done()
 
 					// lock the task, so we do not run two instances of it at the same time
-					if started := runlock.Enter(ctx, node.mu); !started {
+					if started := dispatch.Enter(ctx, node.mu); !started {
 						return
 					}
 					defer node.mu.Unlock()
