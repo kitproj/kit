@@ -276,7 +276,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				tasks := make(map[string]completion.Task, len(subgraph.Nodes))
 				for _, node := range subgraph.Nodes {
 					task := completion.Task{
-						Phase:   node.getPhase(),
+						Phase:   node.Status.Result(),
 						IsJob:   node.Task.GetType() != types.TaskTypeService,
 						Restart: node.Task.GetRestartPolicy(),
 					}
@@ -319,12 +319,6 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 			// the event is the name of the task to run
 			case string, childEvent:
-				// Kit exits now. A new run would not start, and it must not hide
-				// the result of the last one.
-				if ctx.Err() != nil {
-					continue
-				}
-
 				var taskName string
 				child, fromParent := x.(childEvent)
 				if fromParent {
@@ -364,7 +358,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				// first and doCancel would not stop this run.
 				runCtx, runCancel := context.WithCancel(ctx)
 				node.setCancel(runCancel)
-				// The result of the run before does not count any more, also if the
+				// Kit must not exit with the result of the run before, also if the
 				// new run must wait for it to end.
 				run := node.Status.Begin()
 
@@ -398,7 +392,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 
 					updateNodeStatus := func(node *TaskNode, phase, message string, releasesChildren bool) {
 						if !node.Status.Update(run, phase, message, releasesChildren) {
-							// a newer run replaced this one
+							// a newer run took over
 							return
 						}
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
@@ -582,10 +576,11 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						return
 					}
 
+					// before the restart, so that the children find this result
+					queueChildren()
 					if t.GetRestartPolicy() == "Always" {
 						restart()
 					}
-					queueChildren()
 
 				}(node, runCtx, runCancel)
 			default:

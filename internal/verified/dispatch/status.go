@@ -11,31 +11,32 @@ type Status struct {
 	Message string `json:"message,omitempty"`
 	// generation counts the times this task let its children start.
 	generation int
-	// run is the number of the newest run of the task.
-	run int
+	// begun is the number of the newest run that the scheduler accepted, and
+	// published is the number of the newest run that published its state.
+	begun     int
+	published int
 }
 
-// Begin makes a new run of the task the newest one, and returns its number.
-// The scheduler calls it when it starts the run. The result of the run before
-// it does not count from here on: the task is waiting.
+// Begin gives a new run of the task its number. The scheduler calls it when
+// it accepts the run. The phase stays the one of the run before, until the new
+// run publishes its own: it can have to wait for the old one, or never start.
 func (s *Status) Begin() int {
 	s.Mutex.Lock()
-	s.run++
-	s.Phase = "waiting"
-	s.Message = ""
-	run := s.run
+	s.begun++
+	run := s.begun
 	s.Mutex.Unlock()
 	return run
 }
 
 // Update publishes the state of a run. It does nothing if a newer run
-// replaced this one, and then it returns false.
+// published its state before, and then it returns false.
 func (s *Status) Update(run int, phase, message string, releasesChildren bool) bool {
 	s.Mutex.Lock()
-	if run != s.run {
+	if run < s.published {
 		s.Mutex.Unlock()
 		return false
 	}
+	s.published = run
 	s.Phase = phase
 	s.Message = message
 	// Another parent can queue a child event before this parent sends its
@@ -51,4 +52,15 @@ func (s *Status) Snapshot() (string, int) {
 	s.Mutex.RLock()
 	defer s.Mutex.RUnlock()
 	return s.Phase, s.generation
+}
+
+// Result gives the phase that decides whether kit can exit. The phase of an
+// old run does not count if the scheduler accepted a newer one: the task waits.
+func (s *Status) Result() string {
+	s.Mutex.RLock()
+	defer s.Mutex.RUnlock()
+	if s.published != s.begun {
+		return "waiting"
+	}
+	return s.Phase
 }

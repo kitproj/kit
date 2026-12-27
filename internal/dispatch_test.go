@@ -100,19 +100,24 @@ func TestTaskNodePublishesCompletionGeneration(t *testing.T) {
 	assert.Equal(t, dispatch.Parent{Phase: "running", IsJob: true}, node.asParent())
 
 	run := node.Status.Begin()
-	assert.Equal(t, dispatch.Parent{Phase: "waiting", IsJob: true}, node.asParent())
+	assert.Equal(t, "waiting", node.Status.Result())
 	assert.True(t, node.Status.Update(run, "succeeded", "", true))
 	assert.Equal(t, dispatch.Parent{Phase: "succeeded", Generation: 1, IsJob: true}, node.asParent())
+	assert.Equal(t, "succeeded", node.Status.Result())
 
+	// a new run does not change the phase before it starts, but kit must not exit
 	newer := node.Status.Begin()
-	assert.Equal(t, dispatch.Parent{Phase: "waiting", Generation: 1, IsJob: true}, node.asParent())
+	assert.Equal(t, dispatch.Parent{Phase: "succeeded", Generation: 1, IsJob: true}, node.asParent())
+	assert.Equal(t, "waiting", node.Status.Result())
+	assert.True(t, node.Status.Update(run, "cancelled", "", false))
+	assert.Equal(t, "cancelled", node.getPhase())
+	assert.Equal(t, "waiting", node.Status.Result())
 
-	// the run that was replaced says nothing any more
-	assert.False(t, node.Status.Update(run, "succeeded", "", true))
-	assert.Equal(t, dispatch.Parent{Phase: "waiting", Generation: 1, IsJob: true}, node.asParent())
-
+	// after that, the old run says nothing
 	assert.True(t, node.Status.Update(newer, "failed", "", false))
+	assert.False(t, node.Status.Update(run, "running", "", true))
 	assert.Equal(t, dispatch.Parent{Phase: "failed", Generation: 1, IsJob: true}, node.asParent())
+	assert.Equal(t, "failed", node.Status.Result())
 }
 
 func Test_taskNode_markStalled(t *testing.T) {

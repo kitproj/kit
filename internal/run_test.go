@@ -598,6 +598,52 @@ sleep 30
 		assert.Equal(t, "oldnew", string(got))
 	})
 
+	// A job that always restarts has a new run soon after each success. Its
+	// children must start all the same.
+	t.Run("The child of a job that always restarts", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		stop := time.AfterFunc(10*time.Second, cancel)
+		defer stop.Stop()
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"poll":  {Command: []string{"true"}, RestartPolicy: "Always"},
+				"child": {Command: []string{"echo", "hello"}, Dependencies: []string{"poll"}},
+			},
+		}
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "[child] (succeeded)")
+	})
+
+	// The file of a failed service changes while its hook runs, and kit exits
+	// before the new run starts. The last result of the service is a failure.
+	t.Run("A new run that did not start does not hide a failure", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		input := t.TempDir() + "/input"
+		assert.NoError(t, os.WriteFile(input, nil, 0644))
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"service": {
+					Type:      types.TaskTypeService,
+					Sh:        "sleep 0.3; exit 1",
+					Watch:     []string{input},
+					Lifecycle: &types.Lifecycle{OnFailure: "hook"},
+				},
+				"job":  {Sh: "sleep 1.2", Dependencies: []string{"service"}},
+				"hook": {Sh: "sleep 2"},
+			},
+		}
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			_ = os.WriteFile(input, []byte("new"), 0644)
+		}()
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+		assert.Contains(t, buffer.String(), "changed, re-running")
+		assert.EqualError(t, err, "failed tasks: [service]")
+	})
+
 	t.Run("Kit waits for each requested job", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()
