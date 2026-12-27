@@ -20,6 +20,7 @@ import (
 	"github.com/kitproj/kit/internal/proc"
 	"github.com/kitproj/kit/internal/types"
 	"github.com/kitproj/kit/internal/util"
+	"github.com/kitproj/kit/internal/verified/completion"
 	"github.com/kitproj/kit/internal/verified/dispatch"
 	"github.com/kitproj/kit/internal/verified/hook"
 	"github.com/kitproj/kit/internal/verified/shutdown"
@@ -271,48 +272,32 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 			// if we get the poison pill, we should see if any job tasks are failed, if so we must exist
 			// if all jobs are either succeeded or skipped, we can exit
 			case struct{}:
-				remainingTasks := map[string]bool{}
-				pendingTasks := map[string]bool{}
-				for _, x := range taskNames {
-					remainingTasks[x] = true
-					pendingTasks[x] = true
-				}
-
+				tasks := make(map[string]completion.Task, len(subgraph.Nodes))
 				for _, node := range subgraph.Nodes {
-					phase := node.getPhase()
+					task := completion.Task{
+						Phase:   node.getPhase(),
+						IsJob:   node.Task.GetType() != types.TaskTypeService,
+						Restart: node.Task.GetRestartPolicy(),
+					}
+					tasks[node.Name] = task
 					// Check if task should cause immediate exit
-					if phase == "failed" && node.Task.GetRestartPolicy() == "Never" {
+					if completion.Fatal(task) {
 						logger.Printf("🚫 exiting because task %q failed and should not be restarted", node.Name)
 						cancel()
-						continue
-					}
-
-					// Check if task is complete and should be removed from tracking
-					isComplete := false
-					switch phase {
-					case "succeeded", "skipped":
-						isComplete = true
-					case "running", "stalled":
-						// Services are complete when running (ready to serve)
-						// Jobs are only complete when succeeded
-						isComplete = node.Task.GetType() == types.TaskTypeService
-					}
-
-					if isComplete {
-						delete(remainingTasks, node.Name)
-						if node.Task.GetRestartPolicy() != "Always" {
-							delete(pendingTasks, node.Name)
-						}
 					}
 				}
+				requested := make([]completion.Task, 0, len(taskNames))
+				for _, x := range taskNames {
+					requested = append(requested, tasks[x])
+				}
 
-				if len(pendingTasks) == 0 {
+				if completion.Finished(requested) {
 					logger.Println("✅ exiting because all requested tasks completed and none should be restarted")
 					graphCompleted = true
 					setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 					ringTerminalBell()
 					cancel()
-				} else if len(remainingTasks) == 0 {
+				} else if completion.AllComplete(requested) {
 					if !allRunning {
 						allRunning = true
 						logger.Println("🔵 all requested tasks are running:")

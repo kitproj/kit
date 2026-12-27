@@ -481,6 +481,21 @@ sleep 30
 		assert.NoError(t, err)
 	})
 
+	t.Run("Kit waits for each requested job", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"fast": {Command: []string{"true"}},
+				"slow": {Command: []string{"sh", "-c", "sleep 0.5; echo finished"}},
+			},
+		}
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"fast", "slow"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "finished")
+	})
+
 	t.Run("Successful job updates terminal title and rings bell", func(t *testing.T) {
 		ctx, cancel, logger, _ := setup(t)
 		defer cancel()
