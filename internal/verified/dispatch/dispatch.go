@@ -1,4 +1,6 @@
-// Package dispatch holds the scheduler's rule for starting a run of a task.
+// Package dispatch is the core of the scheduler: when a task starts, when a new
+// run replaces an old one, and when kit exits. go2lean proves the rules, and
+// checks them together in the models of small workflows.
 package dispatch
 
 // Parent is what the rule needs to know about a task that another one

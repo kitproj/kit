@@ -1,5 +1,4 @@
-// Package completion holds the verified choice of whether kit can exit.
-package completion
+package dispatch
 
 // Task is what the choice needs to know about one task.
 type Task struct {

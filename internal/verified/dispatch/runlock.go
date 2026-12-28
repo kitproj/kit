@@ -1,5 +1,4 @@
-// Package runlock holds the scheduler's rule for replacing a run of a task.
-package runlock
+package dispatch
 
 import (
 	"context"

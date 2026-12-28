@@ -51,7 +51,7 @@ require (
 	github.com/imdario/mergo v0.3.13 // indirect
 	github.com/josharian/intern v1.0.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
-	github.com/kitproj/go2lean v0.38.1-0.20261227191051-c32ef7fac773 // indirect
+	github.com/kitproj/go2lean v0.38.1-0.20261228014725-3b61958c971c // indirect
 	github.com/klauspost/compress v1.20.2 // indirect
 	github.com/mailru/easyjson v0.7.7 // indirect
 	github.com/matttproud/golang_protobuf_extensions v1.0.4 // indirect
