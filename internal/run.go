@@ -276,7 +276,7 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				tasks := make(map[string]completion.Task, len(subgraph.Nodes))
 				for _, node := range subgraph.Nodes {
 					task := completion.Task{
-						Phase:   node.getPhase(),
+						Phase:   node.Status.Result(),
 						IsJob:   node.Task.GetType() != types.TaskTypeService,
 						Restart: node.Task.GetRestartPolicy(),
 					}
@@ -358,6 +358,9 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 				// first and doCancel would not stop this run.
 				runCtx, runCancel := context.WithCancel(ctx)
 				node.setCancel(runCancel)
+				// Kit must not exit with the result of the run before, also if the
+				// new run must wait for it to end.
+				run := node.Status.Begin()
 
 				// each task is executed in a separate goroutine
 				wg.Add(1)
@@ -388,7 +391,10 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 					logger := log.New(out, "", 0)
 
 					updateNodeStatus := func(node *TaskNode, phase, message string, releasesChildren bool) {
-						node.Status.Update(phase, message, releasesChildren)
+						if !node.Status.Update(run, phase, message, releasesChildren) {
+							// a newer run took over
+							return
+						}
 						stallTimers[node.Name].Reset(node.Task.GetStalledTimeout())
 						setTerminalTitle(workflowTitle(name, subgraph.Nodes))
 						logger.Println(message)
@@ -570,10 +576,11 @@ func RunSubgraph(ctx context.Context, cancel context.CancelFunc, port int, openB
 						return
 					}
 
+					// before the restart, so that the children find this result
+					queueChildren()
 					if t.GetRestartPolicy() == "Always" {
 						restart()
 					}
-					queueChildren()
 
 				}(node, runCtx, runCancel)
 			default:

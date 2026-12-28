@@ -32,7 +32,8 @@ func diamond() {
 }
 
 func finish(p *Status, events chan<- int) {
-	p.Update("succeeded", "", true)
+	run := p.Begin()
+	p.Update(run, "succeeded", "", true)
 	events <- 1
 }
 
@@ -64,13 +65,26 @@ func rerun() {
 	if last[0] != 2 {
 		panic("the child did not see the last run of the parent")
 	}
+
+	// kit must not exit with this result after it accepts a new run
+	result := parent.Result()
+	if result != "succeeded" {
+		panic("the last run of the parent succeeded")
+	}
+	parent.Begin()
+	result = parent.Result()
+	if result == "succeeded" {
+		panic("the new run has no result yet")
+	}
 }
 
 func finishTwice(p *Status, events chan<- int) {
-	p.Update("succeeded", "", true)
+	run := p.Begin()
+	p.Update(run, "succeeded", "", true)
 	events <- 1
-	p.Update("waiting", "", false)
-	p.Update("succeeded", "", true)
+	run = p.Begin()
+	p.Update(run, "waiting", "", false)
+	p.Update(run, "succeeded", "", true)
 	events <- 1
 	events <- 1
 }

@@ -565,6 +565,88 @@ sleep 30
 		}
 	})
 
+	// The file of a changes while the hook of its first run is not done yet, so
+	// the second run waits for it. Then b, the last job, ends. Kit accepted the
+	// change, so it must not exit with the result of the first run of a.
+	t.Run("Kit does not exit before a changed task runs again", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		dir := t.TempDir()
+		input, runs := dir+"/input", dir+"/runs"
+		assert.NoError(t, os.WriteFile(input, []byte("old"), 0644))
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"a": {
+					Sh:            "cat " + input + " >> " + runs,
+					Watch:         []string{input},
+					RestartPolicy: "Never",
+					Lifecycle:     &types.Lifecycle{OnSuccess: "hook"},
+				},
+				"b":    {Sh: "sleep 0.8", RestartPolicy: "Never"},
+				"hook": {Sh: "sleep 1.5"},
+			},
+		}
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			_ = os.WriteFile(input, []byte("new"), 0644)
+		}()
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"a", "b"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "changed, re-running")
+		got, err := os.ReadFile(runs)
+		assert.NoError(t, err)
+		assert.Equal(t, "oldnew", string(got))
+	})
+
+	// A job that always restarts has a new run soon after each success. Its
+	// children must start before that.
+	t.Run("The child of a job that always restarts", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		stop := time.AfterFunc(10*time.Second, cancel)
+		defer stop.Stop()
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"poll":  {Command: []string{"true"}, RestartPolicy: "Always"},
+				"child": {Command: []string{"echo", "hello"}, Dependencies: []string{"poll"}},
+			},
+		}
+		start := time.Now()
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"child"}, nil)
+		assert.NoError(t, err)
+		assert.Contains(t, buffer.String(), "[child] (succeeded)")
+		// the parent restarts after 3 seconds, and the child does not wait for it
+		assert.Less(t, time.Since(start), 3*time.Second)
+	})
+
+	// The file of a failed service changes while its hook runs, and kit exits
+	// before the new run starts. The last result of the service is a failure.
+	t.Run("A new run that did not start does not hide a failure", func(t *testing.T) {
+		ctx, cancel, logger, buffer := setup(t)
+		defer cancel()
+		input := t.TempDir() + "/input"
+		assert.NoError(t, os.WriteFile(input, nil, 0644))
+		wf := &types.Workflow{
+			Tasks: map[string]types.Task{
+				"service": {
+					Type:      types.TaskTypeService,
+					Sh:        "sleep 0.3; exit 1",
+					Watch:     []string{input},
+					Lifecycle: &types.Lifecycle{OnFailure: "hook"},
+				},
+				"job":  {Sh: "sleep 1.2", Dependencies: []string{"service"}},
+				"hook": {Sh: "sleep 2"},
+			},
+		}
+		go func() {
+			time.Sleep(600 * time.Millisecond)
+			_ = os.WriteFile(input, []byte("new"), 0644)
+		}()
+		err := RunSubgraph(ctx, cancel, 0, false, logger, wf, []string{"job"}, nil)
+		assert.Contains(t, buffer.String(), "changed, re-running")
+		assert.EqualError(t, err, "failed tasks: [service]")
+	})
+
 	t.Run("Kit waits for each requested job", func(t *testing.T) {
 		ctx, cancel, logger, buffer := setup(t)
 		defer cancel()
