@@ -589,10 +589,10 @@ def replace.invariant_1 : Conc.SExpr :=
   (.le (.cell (.var 0)) (.lit 1))
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
-/-- The concurrent program that `chain` starts (workflows.go:47): a state machine. -/
+/-- The concurrent program that `chain` starts (workflows.go:49): a state machine. -/
 def chain.system : Conc.Sys := { main := 0, funcs := [
   { name := "chain", nlocals := 36,
-    pos := ["workflows.go:48", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:49", "workflows.go:50", "workflows.go:50", "workflows.go:51", "workflows.go:52", "workflows.go:52", "workflows.go:53", "workflows.go:55", "workflows.go:56", "workflows.go:57", "workflows.go:58", "workflows.go:59", "workflows.go:60", "workflows.go:61", "workflows.go:61", "workflows.go:63", "workflows.go:63", "workflows.go:67", "workflows.go:67", "workflows.go:60", "workflows.go:62", "workflows.go:62", "workflows.go:61", "workflows.go:64", "workflows.go:65", "workflows.go:66", "workflows.go:63", "workflows.go:68", "workflows.go:69", "workflows.go:69", "workflows.go:70", "workflows.go:71", "workflows.go:72", "workflows.go:73", "workflows.go:74", "workflows.go:69", "workflows.go:67", "workflows.go:58", "workflows.go:78", "workflows.go:79", "workflows.go:81", "workflows.go:82", "workflows.go:83", "workflows.go:84", "workflows.go:83", "workflows.go:86"],
+    pos := ["workflows.go:50", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:51", "workflows.go:52", "workflows.go:52", "workflows.go:53", "workflows.go:54", "workflows.go:54", "workflows.go:55", "workflows.go:57", "workflows.go:58", "workflows.go:59", "workflows.go:60", "workflows.go:61", "workflows.go:62", "workflows.go:63", "workflows.go:63", "workflows.go:65", "workflows.go:65", "workflows.go:69", "workflows.go:69", "workflows.go:62", "workflows.go:64", "workflows.go:64", "workflows.go:63", "workflows.go:66", "workflows.go:67", "workflows.go:68", "workflows.go:65", "workflows.go:70", "workflows.go:71", "workflows.go:71", "workflows.go:72", "workflows.go:73", "workflows.go:74", "workflows.go:75", "workflows.go:76", "workflows.go:71", "workflows.go:69", "workflows.go:60", "workflows.go:80", "workflows.go:81", "workflows.go:83", "workflows.go:84", "workflows.go:85", "workflows.go:86", "workflows.go:85", "workflows.go:88"],
     code := [
       .makeChan 0 6,
       .makeRWMutex 1,
@@ -724,7 +724,7 @@ def chain.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 7)],
       .halt] },
   { name := "runJob", nlocals := 17,
-    pos := ["workflows.go:20", "workflows.go:21", "workflows.go:22", "workflows.go:23", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:26", "workflows.go:25", "workflows.go:23", "workflows.go:29", "workflows.go:30", "workflows.go:31", "workflows.go:30", "workflows.go:33", "workflows.go:34", "workflows.go:33", "workflows.go:37", "workflows.go:21", "workflows.go:39", "workflows.go:40", "workflows.go:41"],
+    pos := ["workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:25", "workflows.go:26", "workflows.go:27", "workflows.go:28", "workflows.go:27", "workflows.go:25", "workflows.go:31", "workflows.go:32", "workflows.go:33", "workflows.go:32", "workflows.go:35", "workflows.go:36", "workflows.go:35", "workflows.go:39", "workflows.go:23", "workflows.go:41", "workflows.go:42", "workflows.go:43"],
     code := [
       .call 6 [(.var 0), (.var 2)] [13],
       .jz (.var 13) 19,
@@ -849,10 +849,10 @@ def chain.system : Conc.Sys := { main := 0, funcs := [
       .halt] }] }
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
-/-- The concurrent program that `changeAtExit` starts (workflows.go:94): a state machine. -/
+/-- The concurrent program that `changeAtExit` starts (workflows.go:96): a state machine. -/
 def changeAtExit.system : Conc.Sys := { main := 0, funcs := [
   { name := "changeAtExit", nlocals := 23,
-    pos := ["workflows.go:95", "workflows.go:96", "workflows.go:96", "workflows.go:96", "workflows.go:96", "workflows.go:96", "workflows.go:96", "workflows.go:96", "workflows.go:97", "workflows.go:98", "workflows.go:99", "workflows.go:99", "workflows.go:100", "workflows.go:100", "workflows.go:102", "workflows.go:103", "workflows.go:104", "workflows.go:105", "workflows.go:107", "workflows.go:108", "workflows.go:109", "workflows.go:110", "workflows.go:111", "workflows.go:112", "workflows.go:112", "workflows.go:114", "workflows.go:114", "workflows.go:111", "workflows.go:113", "workflows.go:113", "workflows.go:112", "workflows.go:115", "workflows.go:116", "workflows.go:117", "workflows.go:118", "workflows.go:119", "workflows.go:114", "workflows.go:109", "workflows.go:122", "workflows.go:123", "workflows.go:124", "workflows.go:126", "workflows.go:127", "workflows.go:128", "workflows.go:127", "workflows.go:130"],
+    pos := ["workflows.go:97", "workflows.go:98", "workflows.go:98", "workflows.go:98", "workflows.go:98", "workflows.go:98", "workflows.go:98", "workflows.go:98", "workflows.go:99", "workflows.go:100", "workflows.go:101", "workflows.go:101", "workflows.go:102", "workflows.go:102", "workflows.go:104", "workflows.go:105", "workflows.go:106", "workflows.go:107", "workflows.go:109", "workflows.go:110", "workflows.go:111", "workflows.go:112", "workflows.go:113", "workflows.go:114", "workflows.go:114", "workflows.go:116", "workflows.go:116", "workflows.go:113", "workflows.go:115", "workflows.go:115", "workflows.go:114", "workflows.go:117", "workflows.go:118", "workflows.go:119", "workflows.go:120", "workflows.go:121", "workflows.go:116", "workflows.go:111", "workflows.go:124", "workflows.go:125", "workflows.go:126", "workflows.go:128", "workflows.go:129", "workflows.go:130", "workflows.go:129", "workflows.go:132"],
     code := [
       .makeChan 0 6,
       .makeRWMutex 1,
@@ -912,7 +912,7 @@ def changeAtExit.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 7)],
       .halt] },
   { name := "runJob", nlocals := 17,
-    pos := ["workflows.go:20", "workflows.go:21", "workflows.go:22", "workflows.go:23", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:26", "workflows.go:25", "workflows.go:23", "workflows.go:29", "workflows.go:30", "workflows.go:31", "workflows.go:30", "workflows.go:33", "workflows.go:34", "workflows.go:33", "workflows.go:37", "workflows.go:21", "workflows.go:39", "workflows.go:40", "workflows.go:41"],
+    pos := ["workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:25", "workflows.go:26", "workflows.go:27", "workflows.go:28", "workflows.go:27", "workflows.go:25", "workflows.go:31", "workflows.go:32", "workflows.go:33", "workflows.go:32", "workflows.go:35", "workflows.go:36", "workflows.go:35", "workflows.go:39", "workflows.go:23", "workflows.go:41", "workflows.go:42", "workflows.go:43"],
     code := [
       .call 3 [(.var 0), (.var 2)] [13],
       .jz (.var 13) 19,
@@ -970,7 +970,7 @@ def changeAtExit.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.lit 1)],
       .halt] },
   { name := "func", nlocals := 1,
-    pos := ["workflows.go:105", "workflows.go:105"],
+    pos := ["workflows.go:107", "workflows.go:107"],
     code := [
       .send (.var 0) (.lit 1),
       .ret []] },
@@ -1046,10 +1046,10 @@ def changeAtExit.system : Conc.Sys := { main := 0, funcs := [
       .halt] }] }
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
-/-- The concurrent program that `failure` starts (workflows.go:136): a state machine. -/
+/-- The concurrent program that `failure` starts (workflows.go:138): a state machine. -/
 def failure.system : Conc.Sys := { main := 0, funcs := [
   { name := "failure", nlocals := 23,
-    pos := ["workflows.go:137", "workflows.go:138", "workflows.go:138", "workflows.go:138", "workflows.go:138", "workflows.go:138", "workflows.go:138", "workflows.go:138", "workflows.go:139", "workflows.go:140", "workflows.go:141", "workflows.go:141", "workflows.go:143", "workflows.go:144", "workflows.go:145", "workflows.go:147", "workflows.go:148", "workflows.go:149", "workflows.go:150", "workflows.go:150", "workflows.go:151", "workflows.go:151", "workflows.go:151", "workflows.go:151", "workflows.go:151", "workflows.go:151", "workflows.go:148", "workflows.go:153", "workflows.go:154", "workflows.go:156", "workflows.go:157", "workflows.go:158", "workflows.go:157", "workflows.go:160"],
+    pos := ["workflows.go:139", "workflows.go:140", "workflows.go:140", "workflows.go:140", "workflows.go:140", "workflows.go:140", "workflows.go:140", "workflows.go:140", "workflows.go:141", "workflows.go:142", "workflows.go:143", "workflows.go:143", "workflows.go:145", "workflows.go:146", "workflows.go:147", "workflows.go:149", "workflows.go:150", "workflows.go:151", "workflows.go:152", "workflows.go:152", "workflows.go:153", "workflows.go:153", "workflows.go:153", "workflows.go:153", "workflows.go:153", "workflows.go:153", "workflows.go:150", "workflows.go:155", "workflows.go:156", "workflows.go:158", "workflows.go:159", "workflows.go:160", "workflows.go:159", "workflows.go:162"],
     code := [
       .makeChan 0 6,
       .makeRWMutex 1,
@@ -1097,7 +1097,7 @@ def failure.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 7)],
       .halt] },
   { name := "runJob", nlocals := 17,
-    pos := ["workflows.go:20", "workflows.go:21", "workflows.go:22", "workflows.go:23", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:26", "workflows.go:25", "workflows.go:23", "workflows.go:29", "workflows.go:30", "workflows.go:31", "workflows.go:30", "workflows.go:33", "workflows.go:34", "workflows.go:33", "workflows.go:37", "workflows.go:21", "workflows.go:39", "workflows.go:40", "workflows.go:41"],
+    pos := ["workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:25", "workflows.go:26", "workflows.go:27", "workflows.go:28", "workflows.go:27", "workflows.go:25", "workflows.go:31", "workflows.go:32", "workflows.go:33", "workflows.go:32", "workflows.go:35", "workflows.go:36", "workflows.go:35", "workflows.go:39", "workflows.go:23", "workflows.go:41", "workflows.go:42", "workflows.go:43"],
     code := [
       .call 3 [(.var 0), (.var 2)] [13],
       .jz (.var 13) 19,
@@ -1231,10 +1231,10 @@ def failure.system : Conc.Sys := { main := 0, funcs := [
       .halt] }] }
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
-/-- The concurrent program that `changeAfterFailure` starts (workflows.go:167): a state machine. -/
+/-- The concurrent program that `changeAfterFailure` starts (workflows.go:169): a state machine. -/
 def changeAfterFailure.system : Conc.Sys := { main := 0, funcs := [
   { name := "changeAfterFailure", nlocals := 27,
-    pos := ["workflows.go:168", "workflows.go:169", "workflows.go:169", "workflows.go:169", "workflows.go:169", "workflows.go:169", "workflows.go:169", "workflows.go:169", "workflows.go:170", "workflows.go:171", "workflows.go:172", "workflows.go:172", "workflows.go:173", "workflows.go:173", "workflows.go:175", "workflows.go:176", "workflows.go:177", "workflows.go:178", "workflows.go:180", "workflows.go:181", "workflows.go:182", "workflows.go:183", "workflows.go:184", "workflows.go:185", "workflows.go:185", "workflows.go:188", "workflows.go:188", "workflows.go:184", "workflows.go:186", "workflows.go:186", "workflows.go:187", "workflows.go:187", "workflows.go:187", "workflows.go:187", "workflows.go:187", "workflows.go:187", "workflows.go:185", "workflows.go:189", "workflows.go:190", "workflows.go:191", "workflows.go:192", "workflows.go:193", "workflows.go:188", "workflows.go:182", "workflows.go:196", "workflows.go:197", "workflows.go:198", "workflows.go:200", "workflows.go:201", "workflows.go:202", "workflows.go:201", "workflows.go:204"],
+    pos := ["workflows.go:170", "workflows.go:171", "workflows.go:171", "workflows.go:171", "workflows.go:171", "workflows.go:171", "workflows.go:171", "workflows.go:171", "workflows.go:172", "workflows.go:173", "workflows.go:174", "workflows.go:174", "workflows.go:175", "workflows.go:175", "workflows.go:177", "workflows.go:178", "workflows.go:179", "workflows.go:180", "workflows.go:182", "workflows.go:183", "workflows.go:184", "workflows.go:185", "workflows.go:186", "workflows.go:187", "workflows.go:187", "workflows.go:190", "workflows.go:190", "workflows.go:186", "workflows.go:188", "workflows.go:188", "workflows.go:189", "workflows.go:189", "workflows.go:189", "workflows.go:189", "workflows.go:189", "workflows.go:189", "workflows.go:187", "workflows.go:191", "workflows.go:192", "workflows.go:193", "workflows.go:194", "workflows.go:195", "workflows.go:190", "workflows.go:184", "workflows.go:198", "workflows.go:199", "workflows.go:200", "workflows.go:202", "workflows.go:203", "workflows.go:204", "workflows.go:203", "workflows.go:206"],
     code := [
       .makeChan 0 6,
       .makeRWMutex 1,
@@ -1300,7 +1300,7 @@ def changeAfterFailure.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.var 7)],
       .halt] },
   { name := "runJob", nlocals := 17,
-    pos := ["workflows.go:20", "workflows.go:21", "workflows.go:22", "workflows.go:23", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:26", "workflows.go:25", "workflows.go:23", "workflows.go:29", "workflows.go:30", "workflows.go:31", "workflows.go:30", "workflows.go:33", "workflows.go:34", "workflows.go:33", "workflows.go:37", "workflows.go:21", "workflows.go:39", "workflows.go:40", "workflows.go:41"],
+    pos := ["workflows.go:22", "workflows.go:23", "workflows.go:24", "workflows.go:25", "workflows.go:25", "workflows.go:26", "workflows.go:27", "workflows.go:28", "workflows.go:27", "workflows.go:25", "workflows.go:31", "workflows.go:32", "workflows.go:33", "workflows.go:32", "workflows.go:35", "workflows.go:36", "workflows.go:35", "workflows.go:39", "workflows.go:23", "workflows.go:41", "workflows.go:42", "workflows.go:43"],
     code := [
       .call 3 [(.var 0), (.var 2)] [13],
       .jz (.var 13) 19,
@@ -1358,7 +1358,7 @@ def changeAfterFailure.system : Conc.Sys := { main := 0, funcs := [
       .ret [(.lit 1)],
       .halt] },
   { name := "func", nlocals := 1,
-    pos := ["workflows.go:178", "workflows.go:178"],
+    pos := ["workflows.go:180", "workflows.go:180"],
     code := [
       .send (.var 0) (.lit 1),
       .ret []] },
@@ -1439,10 +1439,10 @@ def changeAfterFailure.system : Conc.Sys := { main := 0, funcs := [
       .halt] }] }
 
 -- The strings of the package are numbers: 0 is "", 1 is "succeeded", 2 is "running", 3 is "stalled", 4 is "skipped", 5 is "waiting", 6 is "Never", 7 is "Always", 8 is "cancelled", 9 is "failed".
-/-- The concurrent program that `lateUpdate` starts (workflows.go:211): a state machine. -/
+/-- The concurrent program that `lateUpdate` starts (workflows.go:213): a state machine. -/
 def lateUpdate.system : Conc.Sys := { main := 0, funcs := [
-  { name := "lateUpdate", nlocals := 11,
-    pos := ["workflows.go:212", "workflows.go:212", "workflows.go:212", "workflows.go:212", "workflows.go:212", "workflows.go:212", "workflows.go:212", "workflows.go:213", "workflows.go:214", "workflows.go:215", "workflows.go:216", "workflows.go:221", "workflows.go:222", "workflows.go:223", "workflows.go:225", "workflows.go:226", "workflows.go:227", "workflows.go:226", "workflows.go:229"],
+  { name := "lateUpdate", nlocals := 17,
+    pos := ["workflows.go:214", "workflows.go:214", "workflows.go:214", "workflows.go:214", "workflows.go:214", "workflows.go:214", "workflows.go:214", "workflows.go:215", "workflows.go:216", "workflows.go:217", "workflows.go:217", "workflows.go:218", "workflows.go:219", "workflows.go:224", "workflows.go:225", "workflows.go:226", "workflows.go:228", "workflows.go:229", "workflows.go:230", "workflows.go:229", "workflows.go:232", "workflows.go:232", "workflows.go:232", "workflows.go:232", "workflows.go:232", "workflows.go:232", "workflows.go:233", "workflows.go:232", "workflows.go:235"],
     code := [
       .makeRWMutex 0,
       .alloc 6 [(.lit 0), (.lit 0), (.lit 0), (.lit 0), (.lit 0)],
@@ -1453,15 +1453,25 @@ def lateUpdate.system : Conc.Sys := { main := 0, funcs := [
       .assign 5 (.add (.var 6) (.lit 4)),
       .makeWG 7,
       .call 1 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5)] [8],
+      .assign 10 (.lit 0),
+      .alloc 9 [(.var 10)],
       .wgAdd (.var 7) (.lit 1),
-      .spawn 2 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 8), (.var 7)],
-      .call 1 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5)] [9],
-      .call 3 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 9), (.lit 9), (.lit 0), (.lit 0)] [],
+      .spawn 2 [(.var 9), (.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 8), (.var 7)],
+      .call 1 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5)] [11],
+      .call 3 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 11), (.lit 9), (.lit 0), (.lit 0)] [],
       .wgWait (.var 7),
-      .call 4 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5)] [10],
-      .jz (.not (.eq (.var 10) (.lit 9))) 18,
+      .call 4 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5)] [12, 13],
+      .jz (.not (.eq (.var 12) (.lit 9))) 20,
       .panic,
-      .jmp 18,
+      .jmp 20,
+      .load 14 (.var 9) false,
+      .assign 15 (.not (.not (.mul (.not (.not (.var 14))) (.not (.not (.not (.eq (.var 13) (.lit 1)))))))),
+      .jz (.not (.var 15)) 25,
+      .load 16 (.var 9) false,
+      .assign 15 (.not (.not (.mul (.not (.not (.not (.var 16)))) (.not (.not (.not (.eq (.var 13) (.lit 0)))))))),
+      .jz (.var 15) 28,
+      .panic,
+      .jmp 28,
       .ret []] },
   { name := "Begin", nlocals := 9,
     pos := ["status.go:24", "status.go:25", "status.go:25", "status.go:26", "status.go:26", "status.go:27", "status.go:28", "status.go:29"],
@@ -1474,11 +1484,12 @@ def lateUpdate.system : Conc.Sys := { main := 0, funcs := [
       .rwUnlock (.var 0),
       .ret [(.var 7)],
       .halt] },
-  { name := "func", nlocals := 8,
-    pos := ["workflows.go:217", "workflows.go:218", "workflows.go:219"],
+  { name := "func", nlocals := 10,
+    pos := ["workflows.go:220", "workflows.go:220", "workflows.go:221", "workflows.go:222"],
     code := [
-      .call 3 [(.var 0), (.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.lit 2), (.lit 0), (.lit 1)] [],
-      .wgAdd (.var 7) (.lit (-1)),
+      .call 3 [(.var 1), (.var 2), (.var 3), (.var 4), (.var 5), (.var 6), (.var 7), (.lit 2), (.lit 0), (.lit 1)] [9],
+      .store (.var 0) (.var 9) false,
+      .wgAdd (.var 8) (.lit (-1)),
       .ret []] },
   { name := "Update", nlocals := 15,
     pos := ["status.go:34", "status.go:35", "status.go:35", "status.go:36", "status.go:37", "status.go:35", "status.go:39", "status.go:39", "status.go:40", "status.go:40", "status.go:41", "status.go:41", "status.go:44", "status.go:45", "status.go:45", "status.go:44", "status.go:47", "status.go:48", "status.go:49"],
@@ -1502,23 +1513,17 @@ def lateUpdate.system : Conc.Sys := { main := 0, funcs := [
       .rwUnlock (.var 0),
       .ret [(.lit 1)],
       .halt] },
-  { name := "Result", nlocals := 11,
-    pos := ["status.go:60", "status.go:61", "status.go:61", "status.go:62", "status.go:62", "status.go:62", "status.go:63", "status.go:63", "status.go:63", "status.go:62", "status.go:65", "status.go:65", "status.go:65", "status.go:65", "status.go:66"],
+  { name := "Snapshot", nlocals := 10,
+    pos := ["status.go:52", "status.go:53", "status.go:53", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:54", "status.go:55"],
     code := [
       .rlock (.var 0),
       .assign 6 (.var 0),
       .assign 7 (.lit 1),
-      .load 8 (.var 5) false,
-      .load 9 (.var 4) false,
-      .jz (.not (.eq (.var 8) (.var 9))) 10,
-      .jz (.var 7) 8,
+      .load 8 (.var 1) false,
+      .load 9 (.var 3) false,
+      .jz (.var 7) 7,
       .runlock (.var 6),
-      .ret [(.lit 5)],
-      .jmp 10,
-      .load 10 (.var 1) false,
-      .jz (.var 7) 13,
-      .runlock (.var 6),
-      .ret [(.var 10)],
+      .ret [(.var 8), (.var 9)],
       .halt] }] }
 
 end internal.verified.dispatch

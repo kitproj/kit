@@ -5,14 +5,16 @@ import (
 	"sync"
 )
 
-// The models in this file are small workflows from the first event to the
-// exit. They are not the code of RunSubgraph, but they call the same rules
-// (Status, Enter, Start, Fatal and Finished) in the same order. An event is a
-// number: 0 asks whether kit can exit, and the others start a run of a task.
+// The models in this file are small workflows. They are not the code of
+// RunSubgraph, but they call the same rules (Status, Enter, Start, Fatal and
+// Finished). All but lateUpdate go from the first event to the exit. An event
+// is a number: 0 asks whether kit can exit, and the others start a run of a
+// task.
 //
-// The models leave out: the event for the exit after "waiting", which cannot
-// make kit exit; events that the loop takes between cancel and its end; hooks,
-// restarts, services, and stalled or skipped tasks.
+// The models leave out: the event for the exit after "waiting", which makes kit
+// look at the state once more; events that the loop takes between cancel and
+// its end; how shutdown.Wait drains the events; hooks, restarts, services, and
+// stalled or skipped tasks.
 
 // runJob models a run of a job that ends with result if nothing cancels it. If
 // child is not 0, it is the event for the child of the job.
@@ -205,16 +207,17 @@ func changeAfterFailure() {
 
 // lateUpdate is a run with a readiness probe. The probe does not hold the lock
 // of the task, so its update can come after a newer run published its state. It
-// must not replace that state.
+// must not replace that state, and must not start the children.
 //
 //lean:system
 func lateUpdate() {
 	var status Status
 	var wg sync.WaitGroup
 	old := status.Begin()
+	published := false
 	wg.Add(1)
 	go func() {
-		status.Update(old, "running", "", true)
+		published = status.Update(old, "running", "", true)
 		wg.Done()
 	}()
 
@@ -222,8 +225,11 @@ func lateUpdate() {
 	status.Update(run, "failed", "", false)
 	wg.Wait()
 
-	result := status.Result()
-	if result != "failed" {
+	phase, generation := status.Snapshot()
+	if phase != "failed" {
 		panic("an old run replaced the state of a new one")
+	}
+	if published && generation != 1 || !published && generation != 0 {
+		panic("the children start if and only if the update counts")
 	}
 }
