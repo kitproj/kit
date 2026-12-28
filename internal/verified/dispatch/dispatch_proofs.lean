@@ -143,4 +143,14 @@ set_option maxRecDepth 100000 in
 theorem failure.safe : Conc.Safe failure.system :=
   Conc.cert_safe _ (conc_cert% failure.system) false (by decide +kernel)
 
+set_option maxRecDepth 100000 in
+/-- No reachable state of the program that changeAfterFailure starts is deadlocked or panicked or has a data race. -/
+theorem changeAfterFailure.safe : Conc.Safe changeAfterFailure.system :=
+  Conc.cert_safe _ (conc_cert% changeAfterFailure.system) false (by decide +kernel)
+
+set_option maxRecDepth 100000 in
+/-- No reachable state of the program that lateUpdate starts is deadlocked or panicked or has a data race. -/
+theorem lateUpdate.safe : Conc.Safe lateUpdate.system :=
+  Conc.cert_safe _ (conc_cert% lateUpdate.system) false (by decide +kernel)
+
 end internal.verified.dispatch
